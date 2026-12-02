@@ -7,6 +7,41 @@ release builds on. Format is based on [Keep a Changelog](https://keepachangelog.
 > `APP_VERSION` in `app/config.py` tracks the release tag (env-overridable
 > app label).
 
+## [v1.32.0] — 2026-12-02
+
+### Fixed
+- **A retried generation after a release was free.** Ledger idempotency keys were
+  per usage row, so the second reservation for the same `operationKey` collapsed
+  into the first (refunded) debit. Keys now include the attempt number.
+- **Web and worker could jointly spend the last managed-AI credit.** The per-user
+  lock is per process; the debit is now re-checked against the ledger and backed
+  out with a compensating refund when the balance goes negative.
+- **A `FILLED` payment below the invoice total no longer grants anything.** The
+  filled amount is compared with the snapshot price and stored as `partially_paid`
+  instead of granting the plan/credits.
+- **Billing is only live when it can actually sell.** `BILLING_ENABLED=true` with no
+  Gumroad credentials used to paywall users the instance could not take money from;
+  `BillingService.enabled` now also requires a configured provider, and the page
+  shows a setup notice instead.
+
+### Changed
+- **Payments moved from PayRam to Gumroad.** Gumroad hosts checkout, so the
+  self-hosted `/checkout/{reference}` page, the deposit-address/QR/countdown flow,
+  the card on-ramp hand-off and the arbitrary-amount `POST /api/checkout` API are
+  gone (`app/api/checkout.py`, `app/providers/payments/payram.py`,
+  `app/templates/pages/checkout/*`, `app/static/js/checkout.js`,
+  `app/static/js/qrcode.js`). The checkout button now `HX-Redirect`s to the plan's
+  Gumroad product page; the webhook is `POST /api/webhooks/gumroad`
+  (alias `/api/gumroad/webhook`). New settings: `GUMROAD_ACCESS_TOKEN`,
+  `GUMROAD_WEBHOOK_SECRET`, `GUMROAD_CHECKOUT_BASE_URL`,
+  `GUMROAD_CHECKOUT_REFERENCE_FIELD`, `GUMROAD_TIMEOUT_SECONDS`; all `PAYRAM_*`
+  settings are removed. New `billing_products` fields `gumroadProductId` /
+  `gumroadPermalink`, and `billing_invoices` fields `correlationToken` /
+  `gumroadSubscriptionId`. Existing PayRam invoices and events are preserved as
+  history.
+- Removed the dead `BILLING_OVERPAYMENT_POLICY` setting; the documented policy is
+  fixed (record the excess, grant only the invoice terms).
+
 ## [v1.31.3] — 2026-11-17
 
 ### Fixed
