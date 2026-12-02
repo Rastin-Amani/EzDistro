@@ -13,25 +13,22 @@
 {% if not overview.billing_enabled %}
 {{ f.panel() }}
     <div class="flex items-start gap-3">
-        <span class="badge badge-soft badge-neutral mt-0.5">{{ ('Disabled') }}</span>
+        <span class="badge badge-soft {{ 'badge-warning' if overview.billing_requested else 'badge-neutral' }} mt-0.5">
+            {{ ('Setup' if overview.billing_requested else 'Disabled') }}
+        </span>
         <div class="min-w-0 text-sm">
+            {% if overview.billing_requested %}
+            <p class="font-semibold">{{ ('Payment provider not configured') }}</p>
+            <p class="mt-1 text-base-content/60 leading-relaxed">
+                {{ ('Billing stays off until Gumroad is connected. Set GUMROAD_ACCESS_TOKEN and GUMROAD_WEBHOOK_SECRET, then link each plan to a Gumroad product.') }}
+            </p>
+            {% else %}
             <p class="font-semibold">{{ ('Billing is turned off') }}</p>
             <p class="mt-1 text-base-content/60 leading-relaxed">
                 {{ ('This instance is not metered — every feature is available and article generation is free. An operator enables plans with') }}
                 <code class="font-mono text-xs" dir="ltr">BILLING_ENABLED=true</code>.
             </p>
-        </div>
-    </div>
-{{ f.panel_close() }}
-{% elif not configured %}
-{{ f.panel() }}
-    <div class="flex items-start gap-3">
-        <span class="badge badge-soft badge-warning mt-0.5">{{ ('Setup') }}</span>
-        <div class="min-w-0 text-sm">
-            <p class="font-semibold">{{ ('Payment provider not configured') }}</p>
-            <p class="mt-1 text-base-content/60 leading-relaxed">
-                {{ ('Set PAYRAM_BASE_URL and PAYRAM_API_KEY, then register the webhook endpoint, before plans can be purchased.') }}
-            </p>
+            {% endif %}
         </div>
     </div>
 {{ f.panel_close() }}
@@ -80,7 +77,7 @@
 
 <!-- Plans -->
 <div id="plans" class="scroll-mt-6">
-{{ f.panel(('Plans'), '<span class="text-xs opacity-50">' ~ ('Prepaid periods · crypto via PayRam') ~ '</span>') }}
+{{ f.panel(('Plans'), '<span class="text-xs opacity-50">' ~ ('Prepaid periods · secure checkout via Gumroad') ~ '</span>') }}
     {% if products %}
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {% for p in products %}
@@ -107,10 +104,15 @@
             </ul>
             <form hx-post="/billing/checkout" hx-swap="none" class="mt-auto">
                 <input type="hidden" name="product_code" value="{{ p.code }}" />
+                {% set linked = p.gumroadPermalink and p.gumroadProductId %}
                 <button type="submit" class="btn {{ 'btn-primary' if p.type == 'plan' else 'btn-ghost' }} btn-sm w-full"
-                        hx-disabled-elt="this" {% if not configured %}disabled{% endif %}>
+                        hx-disabled-elt="this" {% if not configured or not linked %}disabled{% endif %}
+                        {% if configured and not linked %}title="{{ ('This plan is not linked to a Gumroad product yet.') }}"{% endif %}>
                     <span class="loading loading-spinner loading-xs htmx-indicator"></span>
-                    {% if p.type == 'plan' %}{{ ('Pay for period') }}{% elif p.type == 'credit_pack' %}{{ ('Buy top-up') }}{% else %}{{ ('Buy') }}{% endif %}
+                    {% if not linked %}{{ ('Not available') }}
+                    {% elif p.type == 'plan' %}{{ ('Pay for period') }}
+                    {% elif p.type == 'credit_pack' %}{{ ('Buy top-up') }}
+                    {% else %}{{ ('Buy') }}{% endif %}
                 </button>
             </form>
         </div>

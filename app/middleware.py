@@ -25,8 +25,8 @@ PUBLIC_PATHS = [
     "/openapi.json",
     "/docs",
     "/offline",
-    "/webhooks",
-    "/api/payram",
+    "/api/webhooks/gumroad",
+    "/api/gumroad/webhook",
 ]
 
 # Paths that render identically for anonymous and authenticated visitors AND

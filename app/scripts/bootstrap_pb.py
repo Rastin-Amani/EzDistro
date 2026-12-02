@@ -1177,7 +1177,7 @@ COLLECTIONS: list[dict[str, Any]] = [
     ),
     # ==========================================================================
     # Billing / payments. Products are trusted server-side records; users buy
-    # credit packs, PayRam confirms the payment, and an append-only credit
+    # plans/top-ups, Gumroad confirms the payment, and an append-only credit
     # ledger plus usage records track entitlements and metering.
     # All collections are bootstrapped locked (superuser-only) like the rest of
     # the schema — the app reads/writes through get_data_pb() and authorization
@@ -1203,6 +1203,10 @@ COLLECTIONS: list[dict[str, Any]] = [
             num("planDays"),
             json_field("features"),
             num("sortOrder"),
+            # Gumroad mapping. Both are filled from the Gumroad product page:
+            # product id verifies the webhook, permalink builds the checkout URL.
+            t("gumroadProductId"),
+            t("gumroadPermalink"),
             json_field("metadata"),
         ],
         indexes=[
@@ -1211,8 +1215,8 @@ COLLECTIONS: list[dict[str, Any]] = [
         ],
     ),
     # --------------------------------------------------- billing_entitlements
-    # One row per purchased hosting period. Prepaid time (PayRam cannot
-    # auto-recur), so a renewal extends from the current expiry.
+    # One row per purchased hosting period. Prepaid time: a Gumroad subscription
+    # renewal extends from the current expiry.
     col(
         "billing_entitlements",
         [
@@ -1266,6 +1270,10 @@ COLLECTIONS: list[dict[str, Any]] = [
             ),
             t("provider"),
             t("providerReference"),
+            # Random per-checkout token echoed by Gumroad (custom field and/or
+            # url_params) so a ping can be tied to this invoice.
+            t("correlationToken"),
+            t("gumroadSubscriptionId"),
             t("checkoutUrl", max_len=1000),
             num("expectedAmountUsd"),
             num("paidAmountUsd"),
@@ -1280,6 +1288,8 @@ COLLECTIONS: list[dict[str, Any]] = [
             "CREATE UNIQUE INDEX idx_billing_invoices_number ON billing_invoices (invoiceNumber)",
             "CREATE INDEX idx_billing_invoices_user_created ON billing_invoices (user, created)",
             "CREATE INDEX idx_billing_invoices_provider_ref ON billing_invoices (provider, providerReference)",
+            "CREATE INDEX idx_billing_invoices_correlation ON billing_invoices (correlationToken)",
+            "CREATE INDEX idx_billing_invoices_subscription ON billing_invoices (gumroadSubscriptionId)",
             "CREATE INDEX idx_billing_invoices_status ON billing_invoices (status)",
         ],
     ),
@@ -1904,6 +1914,9 @@ DEFAULT_BILLING_PRODUCTS: list[dict[str, Any]] = [
         "active": True,
         "priceCents": 4900,
         "currency": "USD",
+        # Fill these from the Gumroad product before enabling checkout.
+        "gumroadProductId": "",
+        "gumroadPermalink": "",
         "credits": 0,
         "planDays": 30,
         "features": [
@@ -1922,6 +1935,9 @@ DEFAULT_BILLING_PRODUCTS: list[dict[str, Any]] = [
         "active": True,
         "priceCents": 9900,
         "currency": "USD",
+        # Fill these from the Gumroad product before enabling checkout.
+        "gumroadProductId": "",
+        "gumroadPermalink": "",
         "credits": 30,
         "planDays": 30,
         "features": [
@@ -1939,6 +1955,9 @@ DEFAULT_BILLING_PRODUCTS: list[dict[str, Any]] = [
         "active": True,
         "priceCents": 29900,
         "currency": "USD",
+        # Fill these from the Gumroad product before enabling checkout.
+        "gumroadProductId": "",
+        "gumroadPermalink": "",
         "credits": 0,
         "planDays": 0,
         "features": ["Deployment", "Provider setup", "Handover call"],

@@ -117,45 +117,45 @@ class Settings(BaseSettings):
     github_oauth_client_secret: str = ""
 
     # --- billing / payments ---
-    # Disabled by default so existing deployments keep working unchanged until
-    # an operator turns monetization on. When enabled, article generation is
-    # metered against the per-user free allowance and purchased credits.
+    # Disabled by default so self-hosted deployments keep working unchanged until
+    # an operator turns monetization on. When enabled, managed-AI article
+    # generation is metered against purchased credits.
     billing_enabled: bool = False
-    billing_provider: str = "payram"
+    billing_provider: str = "gumroad"
     billing_currency: str = "USD"
     # BYO provider keys are unmetered. Managed-AI generations (a project with no
     # enabled LLM integration) consume purchased managed-AI credits.
     billing_article_cost: int = 1
-    # Record an overpayment but never grant extra credits (record | reject).
-    billing_overpayment_policy: str = "record"
     # Minimum seconds between two checkout creations for the same user (abuse guard).
     billing_checkout_cooldown_seconds: int = 5
 
-    # --- PayRam provider ---
-    # BASE_URL of the PayRam instance (dashboard → Settings → Site URL).
-    payram_base_url: str = ""
-    # Project API key from the PayRam dashboard (server-side only; never rendered).
-    payram_api_key: str = ""
-    # Optional distinct webhook secret. Defaults to the API key, which is what
-    # PayRam uses to sign the raw body (HMAC-SHA256, header X-Payram-Signature).
-    payram_webhook_secret: str = ""
-    payram_timeout_seconds: float = 20.0
-    # Card / fiat on-ramp is a channel on PayRam's hosted page (PayRam Wallet,
-    # Changelly, Wert). We only hand off to it — never a card form here. The tab
-    # also needs Cards enabled for the project in PayRam's Payment Options.
-    payram_card_onramp_enabled: bool = True
-
-    # Operator support link shown while a card payment is still processing
-    # (mailto:, https://help.example.com, …). Empty hides the link.
-    support_url: str = ""
+    # --- Gumroad provider ---
+    # Seller API token (Gumroad → Settings → Advanced → Applications). Server-side
+    # only: it can read every sale on the account, so it is never rendered/logged.
+    gumroad_access_token: str = ""
+    # Locally generated shared secret. Gumroad's API resource subscriptions do
+    # not sign pings, so the registered webhook URL carries this secret
+    # (?secret=…) and it is compared in constant time. If the seller enables
+    # Settings → Advanced → Ping signing, the X-Gumroad-Signature HMAC is
+    # verified instead (stronger; no secret in the URL).
+    gumroad_webhook_secret: str = ""
+    # Public product-page base. Gumroad has no "create checkout session" API —
+    # checkout happens on Gumroad's own page for a product configured there.
+    gumroad_checkout_base_url: str = "https://gumroad.com/l"
+    # Name of the Gumroad checkout custom field that carries our per-invoice
+    # correlation token. Must match the product's field exactly; optional, since
+    # the `reference` URL parameter is the fallback correlation path.
+    gumroad_checkout_reference_field: str = "Application Checkout Reference"
+    gumroad_timeout_seconds: float = 20.0
 
     @property
-    def payram_configured(self) -> bool:
-        return bool(self.payram_base_url and self.payram_api_key)
+    def gumroad_configured(self) -> bool:
+        """Billing can take money only with both the API token and a webhook secret."""
+        return bool(self.gumroad_access_token and self.gumroad_webhook_secret)
 
     @property
     def billing_webhook_secret(self) -> str:
-        return self.payram_webhook_secret or self.payram_api_key
+        return self.gumroad_webhook_secret
 
     @property
     def is_prod(self) -> bool:

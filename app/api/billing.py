@@ -1,7 +1,8 @@
-"""Billing — overview, credit-pack purchase, invoices, and the PayRam webhook.
+"""Billing — overview, hosted checkout, invoices, and the Gumroad webhook.
 
 Mutations are HTMX POSTs (see app/utils.py helpers). The webhook is a plain
-public POST (no HX-Request), verified by signature.
+public POST (no HX-Request), authenticated by the local URL secret or Gumroad's
+opt-in ping signature.
 """
 
 from __future__ import annotations
@@ -17,11 +18,12 @@ from app.api.errors import hx_error, page_guard
 from app.providers.payments.base import BillingConfigError, PaymentProviderError
 from app.services.billing import BillingError, BillingService, WebhookVerificationError
 from app.templates import templates
+from app.utils import error_response
 
 router = APIRouter()
 logger = get_logger("app.api.billing")
 
-# Webhook bodies are small JSON documents; anything larger is rejected.
+# Pings are small urlencoded forms; anything larger is rejected.
 _MAX_WEBHOOK_BYTES = 64 * 1024
 
 
@@ -75,19 +77,14 @@ async def billing_checkout(request: Request, product_code: str = Form("")):
         invoice = await service.create_checkout(user, product_code)
     except BillingError as exc:
         # Expected, user-facing — 200 + toast so HTMX renders it cleanly.
-        from app.utils import error_response
-
         return error_response(str(exc))
 
-    reference = str(invoice.get("providerReference") or "")
-    if not reference:
-        from app.utils import error_response
-
+    url = str(invoice.get("checkoutUrl") or "")
+    if not url:
         return error_response("The payment page could not be opened. Please try again.")
     logger.info("billing.redirecting", invoice=invoice.get("id"))
-    # HX-Redirect navigates the whole browser to our own checkout page; PayRam's
-    # hosted page is never shown to the customer.
-    return Response(status_code=200, headers={"HX-Redirect": f"/checkout/{reference}"})
+    # Gumroad hosts checkout; the browser leaves our app for its product page.
+    return Response(status_code=200, headers={"HX-Redirect": url})
 
 
 # ---------------------------------------------------------------------------
@@ -97,7 +94,7 @@ async def billing_checkout(request: Request, product_code: str = Form("")):
 @page_guard("Something went wrong confirming your payment — please try again.")
 async def billing_return(request: Request, invoice: str = ""):
     """Landing page after checkout. Never trusts query params for entitlement —
-    the invoice is reconciled against the provider and its stored state shown."""
+    the invoice is reconciled against Gumroad and its stored state shown."""
     user = require_user(request)
     service = _billing(request)
     record = service.invoices.by_number(invoice) if invoice else None
@@ -146,9 +143,9 @@ async def invoice_check(request: Request, invoice_id: str):
 # ---------------------------------------------------------------------------
 # Webhook (public — added to PUBLIC_PATHS in app/middleware.py)
 # ---------------------------------------------------------------------------
-@router.post("/webhooks/payram")
-@router.post("/api/payram/webhook")
-async def payram_webhook(request: Request):
+@router.post("/api/webhooks/gumroad")
+@router.post("/api/gumroad/webhook")
+async def gumroad_webhook(request: Request, secret: str = ""):
     raw = await request.body()
     if len(raw) > _MAX_WEBHOOK_BYTES:
         return JSONResponse({"status": "error", "detail": "payload too large"}, status_code=413)
@@ -156,14 +153,18 @@ async def payram_webhook(request: Request):
     headers = {k: v for k, v in request.headers.items()}
     service = BillingService(request.state.pb)
     try:
-        outcome = await service.process_webhook(raw, headers)
+        outcome = await service.process_webhook(raw, headers, secret=secret)
     except WebhookVerificationError:
-        logger.warning("billing.webhook_signature_failed")
-        return JSONResponse({"status": "error", "detail": "invalid signature"}, status_code=401)
+        logger.warning("billing.webhook_secret_failed")
+        return JSONResponse({"status": "error", "detail": "invalid secret"}, status_code=401)
     except PaymentProviderError as exc:
-        # Authoritative verification unavailable → ask the provider to retry.
-        logger.warning("billing.webhook_retry", error=str(exc))
-        return JSONResponse({"status": "retry"}, status_code=503)
+        if exc.retryable:
+            # Authoritative verification unavailable → ask Gumroad to retry.
+            logger.warning("billing.webhook_retry", error=str(exc))
+            return JSONResponse({"status": "retry"}, status_code=503)
+        # Malformed/unknown-reference payload: retrying cannot fix it.
+        logger.warning("billing.webhook_rejected", error=str(exc))
+        return JSONResponse({"status": "error", "detail": "invalid payload"}, status_code=400)
     except BillingConfigError:
         logger.error("billing.webhook_unconfigured")
         return JSONResponse({"status": "error", "detail": "unconfigured"}, status_code=500)

@@ -28,6 +28,16 @@ class InvoiceRepo(BaseRepo):
     def by_provider_reference(self, reference: str) -> dict[str, Any] | None:
         return self.first(filter=f'providerReference="{reference}"')
 
+    def by_correlation_token(self, token: str) -> dict[str, Any] | None:
+        if not token:
+            return None
+        return self.first(filter=f'correlationToken="{token}"')
+
+    def by_subscription_id(self, subscription_id: str) -> dict[str, Any] | None:
+        if not subscription_id:
+            return None
+        return self.first(filter=f'gumroadSubscriptionId="{subscription_id}"', sort="-created")
+
     def list_for_user(
         self, user_id: str, *, page: int = 1, per_page: int = 20
     ) -> list[dict[str, Any]]:
@@ -45,6 +55,12 @@ class InvoiceRepo(BaseRepo):
             )
             > 0
         )
+
+    def list_open_for_user(self, user_id: str, *, exclude: str = "") -> list[dict[str, Any]]:
+        f = f'user="{user_id}" && (status="pending" || status="awaiting_payment")'
+        if exclude:
+            f += f' && id!="{exclude}"'
+        return self.list_records(filter=f, per_page=100)
 
 
 class PaymentEventRepo(BaseRepo):
