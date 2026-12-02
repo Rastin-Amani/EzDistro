@@ -40,7 +40,8 @@ These are concrete, code-verified mechanisms, not guarantees:
   `SameSite=Lax` `pb_auth` cookie (`Secure` in production or over TLS; 30-day
   max-age). `AuthMiddleware` gates every route; unauthenticated browser requests
   redirect to `/login` (303) and HTMX requests get `200` + `HX-Redirect`, except a
-  small allow-list (`/login`, `/signup`, `/auth/oauth2/*`, `/webhooks/*`,
+  small allow-list (`/login`, `/signup`, `/auth/oauth2/*`,
+  `/api/webhooks/gumroad`, `/api/gumroad/webhook`,
   `/static/*`, `/manifest.json`, `/sw.js`, `/favicon.ico`, `/health`,
   `/openapi.json`, `/docs`, `/offline`, `/`).
 - **Authorization** — platform roles `admin`/`member`; per-project membership roles
@@ -48,8 +49,9 @@ These are concrete, code-verified mechanisms, not guarantees:
   empty membership list means no access. `ensure_record_in_project()` rejects
   cross-project id substitution.
 - **CSRF-lite** — UI mutations are POST/PUT gated by `require_hx` (the
-  `HX-Request` header must be present). Exceptions are `/logout` and the
-  signature-verified PayRam webhook, which authenticate differently.
+  `HX-Request` header must be present). Exceptions are `/logout` and the Gumroad
+  webhook, which authenticate differently (constant-time URL secret or an
+  `X-Gumroad-Signature` HMAC).
 - **Secrets at rest** — integration API keys/passwords (and the Google Ads refresh
   token) are Fernet-encrypted into `integrations.secretsEnc` /
   `google_ads_connections.refreshTokenEnc` under `SECRETS_KEY`. In production a
