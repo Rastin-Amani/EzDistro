@@ -808,14 +808,16 @@ rows (prices are integers in minor units, never floats). Seeded once by
 | planDays | num | hosting days granted (0 for top-ups/services) |
 | features | json | display bullets |
 | sortOrder | num | display order |
+| gumroadProductId | text | Gumroad product id; verifies the webhook's `product_id` |
+| gumroadPermalink | text | slug after `https://gumroad.com/l/`; builds the checkout URL |
 | metadata | json | |
 
 Indexes: UNIQUE code; (active, sortOrder).
 
 ### 3.36 billing_entitlements
 
-One row per purchased plan period. PayRam cannot auto-recur, so plans are prepaid
-periods and a renewal extends from the current expiry.
+One row per purchased plan period. Plans are prepaid periods: a Gumroad membership
+renewal extends the period from the current expiry rather than creating a second one.
 
 | field | type | notes |
 |---|---|---|
@@ -843,13 +845,15 @@ never change an existing invoice.
 | priceCents / currency / credits | num/text/num | snapshot |
 | planDays | num | snapshot of the plan period |
 | status* | sel | `pending` \| `awaiting_payment` \| `paid` \| `partially_paid` \| `failed` \| `expired` \| `cancelled` \| `refunded` \| `needs_review` |
-| provider / providerReference / checkoutUrl | text | provider linkage |
+| provider / providerReference / checkoutUrl | text | provider linkage (`providerReference` = Gumroad sale id) |
+| correlationToken | text | random per checkout; echoed by Gumroad in `url_params` / custom fields |
+| gumroadSubscriptionId | text | set once the sale belongs to a membership; matches renewals |
 | expectedAmountUsd / paidAmountUsd / overpaidAmountUsd | num | USD |
 | expiresAt / paidAt / fulfilledAt | date | |
 | error | text | last failure reason |
 | metadata | json | |
 
-Indexes: UNIQUE invoiceNumber; (user, created); (provider, providerReference); (status).
+Indexes: UNIQUE invoiceNumber; (user, created); (provider, providerReference); (correlationToken); (gumroadSubscriptionId); (status).
 
 ### 3.38 billing_payment_events
 

@@ -344,10 +344,12 @@ See [BILLING.md](BILLING.md) for the full reconciliation runbook.
 
 | Symptom | First checks |
 |---|---|
-| "Payment provider not configured" | `PAYRAM_BASE_URL` / `PAYRAM_API_KEY` unset; restart the web process after setting them |
+| "Payment provider not configured" | `GUMROAD_ACCESS_TOKEN` / `GUMROAD_WEBHOOK_SECRET` unset; restart the web process after setting them |
+| "That plan is not linked to a Gumroad product yet" | Fill `gumroadProductId` and `gumroadPermalink` on the `billing_products` row |
 | Paid but no plan | Open the invoice; press **Check status** (POST, idempotent); look for a `billing_payment_events` row whose `error` names the problem |
-| Webhook returns 401 | Signature mismatch — wrong API key/webhook secret, or a proxy rewrote the body |
-| Webhook returns 503 | PayRam unreachable during the authoritative re-read; PayRam retries |
+| Webhook returns 401 | Missing/wrong `?secret=`, or a bad/stale `X-Gumroad-Signature`; compare `GUMROAD_WEBHOOK_SECRET` with the registered URL |
+| Webhook returns 400 | Malformed body, unknown `resource_name`, or missing `sale_id`/`subscription_id` |
+| Webhook returns 503 | Gumroad API unreachable during the authoritative re-read; Gumroad retries |
 | "managed-AI allowance is used up" | The project has no enabled LLM connection. Buy credits **and** add provider keys — credits alone cannot generate (there is no platform LLM key) |
 
 ---

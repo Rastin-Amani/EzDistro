@@ -50,7 +50,7 @@ Companion documents:   SCHEMA.md · CONFIGURATION.md · OPERATIONS.md · TROUBLE
 |---|---|
 | **PocketBase** | Everything relational: projects, settings (incl. image-generation, multilingual and landing-page config), integrations (encrypted secrets; categories incl. `image`, `serp`, `google_ads`), prompts (incl. `image_plan_*`, `research_*`, `cluster_*`, `opportunity_*`, `category_*`), topics, articles (incl. WordPress-mirror fields), sections, revisions, article images, documents metadata, index runs, jobs / leases / job events, publishing runs, provider metrics, schedules, worker heartbeats, app settings, project members, the 13 research collections (`google_ads_connections`/`customers`, `research_runs`/`seeds`, `keywords`, `keyword_metrics`, `keyword_volumes`, `clusters`, `competitor_pages`, `content_gaps`, `article_ideas`, `serp_queries`/`results`) and the 6 optional billing collections (`billing_products`, `billing_entitlements`, `billing_invoices`, `billing_payment_events`, `billing_usage`, `credit_transactions`) |
 | **Qdrant** | Vectors + payload (chunk text, source URL, title, ids). No vector data is duplicated into PocketBase; no secrets live in Qdrant payloads |
-| **External providers** | LLM generations, embeddings, reranking, WordPress posts, Google Ads Keyword Planner (research), SERP observations (research), images, PayRam payments (optional) |
+| **External providers** | LLM generations, embeddings, reranking, WordPress posts, Google Ads Keyword Planner (research), SERP observations (research), images, Gumroad checkout/payments (optional) |
 
 ## 2. Process model
 
@@ -796,7 +796,8 @@ Concrete mechanisms (verified in code):
   `owner > admin > editor > viewer` enforced per route; cross-project id substitution
   blocked by `ensure_record_in_project`; empty membership = no access.
 - **Mutation hardening**: `require_hx` rejects non-HTMX mutations (CSRF-lite); the
-  exceptions are `/logout` and the HMAC-verified PayRam webhook.
+  exceptions are `/logout` and the Gumroad webhook (constant-time URL secret or an
+  `X-Gumroad-Signature` HMAC).
 - **Secrets at rest**: integration API keys/passwords Fernet-encrypted into
   `integrations.secretsEnc` under `SECRETS_KEY`. Production raises when a secret is
   first used if `SECRETS_KEY` is unset (there is no boot probe); dev derives a
@@ -849,10 +850,9 @@ here honestly rather than papered over:
    embedding settings gets those fallbacks. Configure embeddings explicitly per
    project.
 5. **Unused/dead settings.** `schedule_window_minutes` is defined in config but not
-   referenced anywhere; `billing_overpayment_policy` is defined but not read;
-   `generationConcurrency` is read into `ProjectConfig.generation` but section
-   generation is still bounded by the job/LLM semaphores, so it does not add
-   parallelism.
+   referenced anywhere; `generationConcurrency` is read into `ProjectConfig.generation`
+   but section generation is still bounded by the job/LLM semaphores, so it does not
+   add parallelism.
 6. **Managed-AI execution is not wired.** The billing service meters projects without
    an enabled `llm` integration, but the provider registry can only build an LLM from
    a project integration — there is no platform-level LLM key. A project without an

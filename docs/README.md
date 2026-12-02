@@ -40,7 +40,7 @@ opportunities tab's "How this works" link points at /help/SEO_RESEARCH.md.
 | **TROUBLESHOOTING.md** | Operators, on-call | Symptom → verify → resolution per area (incl. images, research, billing) | Verified · v1.27.3 |
 | **FAILURES.md** | Engineers, on-call | Per-dependency failure matrix + crash-simulation guarantees (incl. images, Google Ads, SERP, payments) | Verified · v1.27.3 |
 | **SEO_RESEARCH.md** | Engineers, SEO operators, DevOps | Autocomplete harvest, Google Ads OAuth + keyword research, import, WordPress mirror/sync, optional SERP, clustering, opportunity engine, cost/retention | Verified · v1.27.3 |
-| **BILLING.md** | Operators, product owners | Optional PayRam billing, prepaid plans, managed-AI credits, reconciliation runbook | Verified · v1.27.3 |
+| **BILLING.md** | Operators, product owners | Optional Gumroad billing, prepaid plans, managed-AI credits, reconciliation runbook | Verified · v1.31.3 |
 | **[analytics/umami-measurement-plan.md](analytics/umami-measurement-plan.md)** | Product owners, engineers | Umami setup, event dictionary, conversion funnels, validation checklist, decision guide | Verified · v1.27.3 |
 
 ## Conventions used across the set

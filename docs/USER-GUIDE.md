@@ -373,8 +373,9 @@ publishes by itself.
 Billing is **off by default**. With `BILLING_ENABLED=false` the **Plan & billing**
 page says **Billing is turned off** and every feature is free. When an operator
 enables it, the page shows the current plan, managed-AI articles left, plans
-(**Pay for period**) and top-ups (**Buy top-up**), and payment history. Checkout is a
-one-time crypto payment via PayRam; plans are prepaid periods, not auto-renewing.
+(**Pay for period**) and top-ups (**Buy top-up**), and payment history. Checkout opens
+Gumroad's hosted product page; plans are prepaid periods, and a Gumroad membership
+renewal extends the period instead of granting a second one.
 
 Projects with their own LLM connection are unmetered. Managed-AI credits apply to
 projects without one — but note that generation still requires an LLM connection, so

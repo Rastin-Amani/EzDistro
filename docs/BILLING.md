@@ -2,21 +2,26 @@
 
 ```text
 Documentation status:  Verified against app/services/billing.py, app/api/billing.py,
-                       app/api/checkout.py, app/providers/payments/payram.py,
-                       bootstrap schema (v1.30.2)
-Last verified:         2026-11-01
+                       app/providers/payments/gumroad.py, bootstrap schema (v1.31.3)
+Last verified:         2026-11-22
 ```
 
 Billing is **optional and off by default** (`BILLING_ENABLED=false`): a
 self-hosted deployment runs with every feature and no paywall, and a project with
-its own provider keys is never metered.
+its own provider keys is never metered. Billing only turns on when **both**
+`BILLING_ENABLED=true` and Gumroad are configured (`GUMROAD_ACCESS_TOKEN` +
+`GUMROAD_WEBHOOK_SECRET`). A half-configured deployment stays unmetered instead of
+paywalling users it cannot sell to.
 
 When enabled, the app sells prepaid plan periods and managed-AI credits through
-PayRam. `make bootstrap` seeds an example catalog into `billing_products`; those rows
-are yours to re-price, rename or deactivate in the PocketBase admin, and a re-bootstrap
-never overwrites existing rows. The seeded example prices are **$49/30 days**
-(`cloud`), **$99/30 days + 30 credits** (`cloud_ai`) and **$299 one-time** (`setup`);
-they are defaults, not a published price list.
+**Gumroad**. `make bootstrap` seeds an example catalog into `billing_products`;
+those rows are yours to re-price, rename or deactivate in the PocketBase admin, and
+a re-bootstrap never overwrites existing rows. The seeded example prices are
+**$49/30 days** (`cloud`), **$99/30 days + 30 credits** (`cloud_ai`) and
+**$299 one-time** (`setup`); they are defaults, not a published price list.
+
+Gumroad hosts checkout and collects the money. This app never sees card data, never
+creates a payment session, and never accepts a client-supplied amount.
 
 ## What is metered (and what is not)
 
@@ -43,107 +48,130 @@ practice every project should have its own LLM connection (unmetered), and
 `BILLING_ENABLED` should stay `false` unless you are selling hosting/setup rather
 than metered AI.
 
-> **Operator warning:** setting `BILLING_ENABLED=true` without a PayRam config turns
-> metering on and checkout off — users without provider keys are blocked and cannot
-> buy credits. Configure PayRam first.
+## Plans, renewals and subscriptions
 
-## Plans are prepaid periods, not auto-recurring
+A plan grants a **prepaid period** (`planDays`, e.g. 30 days). Two shapes work:
 
-PayRam performs one-time crypto payments and has no recurring subscription charge. A
-plan therefore grants a **prepaid period** (`planDays`, e.g. 30 days). A renewal
-extends the expiry **only while the current entitlement is still unexpired**; after
-expiry the new period starts at `now`. Nothing in the code flips an entitlement to
-`expired` — `current()` filters on `expiresAt`, so expiry is effective without a
-status write. Renewal is manual: the user pays again before/after expiry.
+- **One-time Gumroad product** — the user buys again to renew. A new period extends
+  the expiry while the current entitlement is unexpired; after expiry it starts at
+  `now`.
+- **Gumroad membership (recurring)** — Gumroad charges on its schedule and sends a
+  `sale` ping for each renewal (`is_recurring_charge=true`). The app records each
+  renewal as its own paid invoice, grants that invoice's credits, and extends the
+  entitlement. Renewals are idempotent by Gumroad sale id.
+
+Nothing flips an entitlement to `expired` on a timer: `EntitlementRepo.current()`
+filters on `expiresAt`, so expiry is effective without a status write.
+
+Cancellation is **not** revocation. A `cancellation` ping records
+`metadata.cancelAtPeriodEnd=true` on the invoice and entitlement and leaves access
+active until the paid period ends. `subscription_ended` ends it immediately.
+`subscription_restarted` restores access (and the previous expiry when it is still in
+the future). `subscription_updated` is recorded for audit but does not re-price the
+plan.
 
 Products are rows in `billing_products` with `type` `plan`, `credit_pack` or
-`service`, `priceCents`, `planDays` and `credits`. The seeded `cloud_ai` copy says
-"~30 managed-AI articles per month", but credits are granted **once per invoice**
-(there is no monthly refill), and no `credit_pack` row is seeded — add one in the
-admin if you sell top-ups. Legacy `starter`/`growth`/`scale` credit packs are retired
-(set inactive) by the bootstrap, never deleted, so old invoices still resolve.
+`service`, `priceCents`, `planDays`, `credits`, plus the Gumroad mapping
+`gumroadProductId` and `gumroadPermalink`. The seeded `cloud_ai` copy says "~30
+managed-AI articles per month"; on a membership, each renewal grants 30 again, on a
+one-time product it is a single grant. No `credit_pack` row is seeded — add one in
+the admin if you sell top-ups. Legacy `starter`/`growth`/`scale` credit packs are
+retired (set inactive) by the bootstrap, never deleted, so old invoices still
+resolve.
 
-## Self-hosted checkout page
+## Checkout
 
-The customer pays on **our** domain at `/checkout/{reference}` — a single card
-(order summary, coin/network picker, deposit address, QR, countdown) instead of
-PayRam's hosted page. PayRam remains the payment rail.
-
-All browser traffic goes through our routes; `PAYRAM_API_KEY` never reaches the
-client bundle, HTML or logs:
+The only checkout entry point is the authenticated HTMX route:
 
 | Route | Purpose |
 | --- | --- |
-| `POST /api/checkout` | Creates the local order, then `POST {BASE_URL}/api/v1/payment`. Body `amountInUSD`, optional `invoiceID` (idempotent re-post), `productCode` (catalog price wins over the client amount), or `currency` + `network` together (restricts the payment and hides the card hand-off). `customerEmail`/`customerID` are accepted for API compatibility but the signed-in user is authoritative. Returns `{referenceID, invoiceID, url}`. |
-| `GET /api/checkout/{reference}` | Re-reads PayRam status and returns **only** `{amountInUSD, paymentState, expiresAt}` — never the raw payload (it carries internal ids). Fulfils a paid order exactly once. |
-| `GET /api/checkout/{reference}/options` | Maps `blockchain-currency` to coin/network options and assigns one deposit address per blockchain family (Ethereum/Base/Polygon share `ETH_Family`). |
-| `GET /checkout/{reference}` | The page itself. Owner-scoped and behind sign-in; a garbage reference renders a clean 404. |
-| `GET /checkout/{reference}/return` | Landing page after the hosted card flow. Polls once on mount, then offers a manual refresh; it never fulfils from the URL. |
-| `POST /webhooks/payram` (alias `/api/payram/webhook`) | Signed, idempotent webhook. Replay is a no-op. |
+| `POST /billing/checkout` | Validates the product in the local catalog, creates a `pending` invoice, stores a high-entropy `correlationToken`, and returns `HX-Redirect` to the Gumroad product URL. |
+| `GET /billing/checkout/return?invoice=…` | Landing page after checkout. Reconciles the invoice against Gumroad; never grants from the query string. |
+| `POST /billing/invoices/{id}/check` | **Check status** button. Re-reads the sale from Gumroad and fulfils if paid (idempotent). |
+| `POST /api/webhooks/gumroad?secret=…` (alias `/api/gumroad/webhook`) | Gumroad ping endpoint. Authenticated, deduped, and verified against the API before granting. |
 
-The page polls `GET /api/checkout/{reference}` every 5 s only while the payment
-is `OPEN`, stops on `FILLED` / `PARTIALLY_FILLED` / `CANCELLED` / `FAILED` or when
-the 24-hour window (PayRam's default) runs out, and refetches once when the tab
-becomes visible again. Prices always come from the server: `productCode`
-purchases ignore the body amount, and one-off orders are validated to
-`$1.00–$100,000.00`.
-
-The QR code is generated in the browser by `app/static/js/qrcode.js` (byte mode,
-ECC level M, versions 1–6) from the deposit address — no image API and no new
-dependency. It encodes the address, not a crypto amount: PayRam quotes in USD,
-so an amount in the QR would be a guessed exchange rate.
-
-## Card / fiat on-ramp (hand-off only)
-
-Card, Apple Pay, bank and local methods are a **channel on PayRam's hosted
-page**, not an API. The customer creates a PayRam Wallet, completes a one-time
-KYC, and pays through the provider's widget; card data never touches this app.
-There is no card form here.
-
-This PayRam version exposes no documented create-onramp-session endpoint:
-`/swagger` redirects to `/swagger/`, which answers
-`{"error":"API documentation not available"}`, and `/api-docs`,
-`/openapi.json` and `/docs` are 404. The live payment payload has no channel or
-on-ramp field (top-level keys: `amountInUSD`, `paymentState`, `currencySymbol`,
-`blockchainSymbol`, `successURL`, `cancelURL`, …). So the checkout **hands off**
-to the hosted page and does not invent an endpoint.
-
-**When the tab appears** — both must hold:
-
-1. `PAYRAM_CARD_ONRAMP_ENABLED=true` (default), and Cards enabled for the
-   project in PayRam: *Settings → Account → Project → Payment Options → Cards*
-   (on by default).
-2. The order is **not** restricted to a currency/network pair. A restricted
-   payment (created with `currency` + `network`, e.g. `USDT`/`TRON`) hides the
-   tab: the providers settle on specific chains (PayRam Wallet → Base,
-   Changelly → Ethereum, Wert → Ethereum/Base/Polygon). The restriction is kept
-   on the local invoice (`metadata.currency`/`metadata.network`) because
-   PayRam's status payload does not expose it.
-
-**The flow** — the chooser shows "Pay with card / Apple Pay / bank" (Instant).
-Choosing it renders an explainer, then **Continue to card payment** navigates in
-the same tab to:
+The redirect URL is built as:
 
 ```text
-{PAYRAM_BASE_URL}/payments?reference_id={reference}&host={PAYRAM_BASE_URL}
+https://gumroad.com/l/{gumroadPermalink}?wanted=true
+  &reference={correlationToken}
+  &{GUMROAD_CHECKOUT_REFERENCE_FIELD}={correlationToken}
+  &email={user email}
 ```
 
-It is never iframed: KYC widgets and frame headers break in a frame.
+`wanted=true` opens Gumroad's checkout directly. The reference travels two ways:
 
-**Return path** — in the PayRam dashboard set the project's **Redirection URL**
-to `https://<your-host>/checkout/{reference}/return` (this app cannot change
-PayRam's settings). The route ignores the query string, reads authoritative
-status on mount, and shows:
+1. as a URL parameter (`reference=…`), which Gumroad echoes back in the sale's
+   `url_params`, and
+2. as the product's custom checkout field named
+   `GUMROAD_CHECKOUT_REFERENCE_FIELD` (default `Application Checkout Reference`).
 
-| Status | Page |
+Either one is enough to attribute the sale. Configure the custom field as **optional**
+(not required) so a prefill failure cannot block the purchase; the URL parameter is
+the fallback. The app never trusts the amount from the browser — `create_checkout`
+only accepts a `product_code`, and the price/credits/plan days come from
+`billing_products`.
+
+A 24-hour `expiresAt` bounds the local pending window. It does **not** invalidate the
+Gumroad link: a verified sale that arrives later still fulfils.
+
+## Webhook and fulfilment
+
+Gumroad posts `application/x-www-form-urlencoded` pings with bracketed keys
+(`custom_fields[Name]`, `url_params[key]`). The app accepts JSON too, defensively.
+
+### Authentication
+
+Gumroad's **API resource subscriptions are unsigned**. The registered `post_url`
+therefore carries a local secret:
+
+```text
+https://<your-host>/api/webhooks/gumroad?secret=<GUMROAD_WEBHOOK_SECRET>
+```
+
+It is compared in constant time. If you instead configure Gumroad's *Settings →
+Advanced → Ping* endpoint with **Sign pings** enabled, Gumroad sends
+`X-Gumroad-Signature: t=<unix>,v1=<HMAC-SHA256(secret, "<t>.<body>")>`; the app
+verifies that header (including a 5-minute freshness window) and does not need the
+query secret. The same `GUMROAD_WEBHOOK_SECRET` is used for both modes. An unset
+secret rejects every ping.
+
+### Verification before money
+
+A ping is a claim, never proof. For `sale`, `refund`, `dispute` and `dispute_won`
+the service re-reads the sale with `GET /v2/sales/{sale_id}` and checks:
+
+- the sale exists and belongs to this Gumroad account;
+- `product_id` matches the invoice product's `gumroadProductId` (when set);
+- the paid amount covers the invoice total (a known shortfall never fulfils);
+- the sale is not a test ping (`test=true` is acknowledged and ignored).
+
+Only then does the ledger run. Credits are idempotent per invoice
+(`invoice:<id>:credits`), entitlements are unique per invoice, and the event key is
+unique in `billing_payment_events`. Replays are no-ops.
+
+If Gumroad's API is unavailable, the webhook returns **503** so Gumroad retries.
+Malformed or unknown payloads return **400**. An unknown reference is stored with
+`processed=true` and `error="unknown provider reference"` and returns **200** (Gumroad
+cannot fix it by retrying).
+
+### Event kinds
+
+| `resource_name` | Handler |
 | --- | --- |
-| `FILLED` / `OVER_FILLED` | thank-you |
-| `OPEN` / `PARTIALLY_FILLED` | "still processing" + **Refresh status** + `SUPPORT_URL` |
-| `CANCELLED` | expired |
+| `sale` | Verify the sale; fulfil the invoice or record a renewal. |
+| `refund` | Re-read the sale. Full refund → invoice `refunded`, entitlement revoked, credits reversed. Partial refund → `needs_review`, access kept. |
+| `dispute` | Invoice `needs_review`, entitlement suspended. |
+| `dispute_won` | Invoice back to `paid`, entitlement restored to its previous expiry (or `now + planDays`). |
+| `cancellation` | `cancelAtPeriodEnd=true`; access kept until the period ends. |
+| `subscription_ended` | Entitlement revoked immediately. |
+| `subscription_restarted` | Entitlement reactivated; previous expiry restored when still future. |
+| `subscription_updated` | Recorded in invoice metadata; no re-pricing. |
 
-The webhook remains the source of truth for fulfilment. The return page never
-grants anything from the redirect alone — it only reads PayRam's status, and
-any fulfilment still goes through the idempotent ledger.
+A dispute suspends access; a won dispute restores it. A refund revokes access and
+appends a negative `adjustment` for the invoice's credits. If those credits were
+already spent, the balance can go negative and blocks further managed-AI use until
+the account is topped up — this is deliberate debt accounting, not data loss.
 
 ## PocketBase schema
 
@@ -152,24 +180,24 @@ Six collections are added by `make bootstrap` (source of truth:
 
 | Collection | Purpose |
 | --- | --- |
-| `billing_products` | Plans, managed-AI top-ups and one-time services. |
+| `billing_products` | Plans, managed-AI top-ups and one-time services, plus the Gumroad product id/permalink. |
 | `billing_entitlements` | Prepaid plan periods per user (one per paid invoice). |
-| `billing_invoices` | One per checkout; snapshots the purchased terms. |
+| `billing_invoices` | One per checkout or renewal; snapshots the purchased terms and stores `correlationToken`, `providerReference` (sale id) and `gumroadSubscriptionId`. |
 | `billing_payment_events` | Verified webhook notifications (dedup key unique). |
 | `billing_usage` | Managed-AI generation attempts only. |
 | `credit_transactions` | **Append-only** managed-AI credit ledger. |
 
 All are bootstrapped **locked** (superuser-only API rules), like the rest of the
-schema: the app reads/writes through the superuser client and authorization
-lives in `app/api/` + `app/services/billing.py`.
+schema: the app reads/writes through the superuser client and authorization lives in
+`app/api/` + `app/services/billing.py`.
 
 ### Existing users
 
-No historical usage is fabricated. Every user starts with no plan and no
-managed-AI credits; BYO projects keep working unmetered immediately. Legacy
-`billing_usage` rows with `source=free` remain as history — note that an existing
-non-released usage row for the same `operationKey` is returned as the reservation, so
-a legacy row can still let that one operation through without a balance check.
+No historical usage is fabricated. Every user starts with no plan and no managed-AI
+credits; BYO projects keep working unmetered immediately. Legacy `billing_usage` rows
+with `source=free` remain as history — an existing non-released usage row for the same
+`operationKey` is returned as the reservation, so a legacy row can still let that one
+operation through without a balance check.
 
 ## Configuration
 
@@ -177,103 +205,145 @@ Set these in the environment (see `.env.example`); never commit secrets.
 
 | Variable | Required | Meaning |
 | --- | --- | --- |
-| `BILLING_ENABLED` | to turn on | `true`/`false` (default `false`). Gates both the `/billing` page and metering. |
-| `PAYRAM_BASE_URL` | for checkout | PayRam Site URL (dashboard → Settings → Site URL). |
-| `PAYRAM_API_KEY` | for checkout | Project API key (server-side only). |
-| `PAYRAM_WEBHOOK_SECRET` | no | Distinct signing secret; defaults to the API key. |
-| `BILLING_PROVIDER` | no | `payram` (default). |
-| `BILLING_CURRENCY` | no | Fallback label when a product row has no `currency` (default `USD`). Every charge is USD and the UI renders `$`. |
+| `BILLING_ENABLED` | to turn on | `true`/`false` (default `false`). Gates metering and checkout. |
+| `GUMROAD_ACCESS_TOKEN` | for checkout | Seller API token (Gumroad → Settings → Advanced → Applications). Server-side only. |
+| `GUMROAD_WEBHOOK_SECRET` | for checkout | Shared secret in the webhook URL (and the ping-signing secret if enabled). Generate with `openssl rand -hex 32`. |
+| `BILLING_PROVIDER` | no | `gumroad` (default). |
+| `BILLING_CURRENCY` | no | Fallback label when a product row has no `currency` (default `USD`). |
 | `BILLING_ARTICLE_COST` | no | Managed-AI credits per article (default 1). |
 | `BILLING_CHECKOUT_COOLDOWN_SECONDS` | no | Reuse a just-created open invoice instead of stacking duplicates (default 5). |
-| `BILLING_OVERPAYMENT_POLICY` | no | Defined (`record`) but **not read**; overpayment is always recorded, never granted. |
-| `PAYRAM_TIMEOUT_SECONDS` | no | Provider call timeout (default 20). |
+| `GUMROAD_CHECKOUT_BASE_URL` | no | Product page base (default `https://gumroad.com/l`). |
+| `GUMROAD_CHECKOUT_REFERENCE_FIELD` | no | Custom checkout field name (default `Application Checkout Reference`). |
+| `GUMROAD_TIMEOUT_SECONDS` | no | Gumroad API timeout (default 20). |
 
-`PUBLIC_APP_URL` has no billing role: `create_payment` sends no return URL. The
-return page `/billing/checkout/return` works from any origin and reconciles the
-invoice without trusting query parameters.
+Overpayment has one policy: record the excess on the invoice and grant **only** the
+invoice's snapshot terms — the surplus is never converted into extra credits.
 
-## PayRam setup
+## Gumroad dashboard setup (manual)
 
-1. In the PayRam dashboard create/open the project and copy its **API key**.
-2. Find the **BASE_URL** under *Settings → Site URL*; set `PAYRAM_BASE_URL`.
-   Include the port if non-default. Use `https://` in production.
-3. Register the webhook: *Settings → Webhook → Add Endpoint*, URL
-   `https://<your-host>/webhooks/payram` (the alias `/api/payram/webhook` is
-   identical), mark it **active**.
-   - PayRam POSTs JSON and signs the **raw body** with HMAC-SHA256 keyed by the
-     project API key, in header `X-Payram-Signature: sha256=<hex>`.
-   - This app verifies that signature in constant time (legacy `API-KEY` header
-     also accepted). It fails closed — an unset secret never verifies.
-4. Set the checkout return URL in PayRam to
-   `https://<your-host>/billing/checkout/return` (the page reconciles the
-   invoice; it never grants access from query parameters). The customer does not
-   use PayRam's hosted page any more — see the checkout page below.
-5. `PAYRAM_API_KEY` must be set **on the server**. It is never rendered to the
-   browser and never logged.
+Do these once per environment. Steps marked **required** block checkout.
 
-### Payment states
+1. **Create the products in Gumroad** (required). One per `billing_products` row you
+   sell. Set the price to match `priceCents`; use a membership for recurring plans
+   and a one-time product for `service`/`credit_pack`.
+2. **Copy each product's id and permalink** (required). The id is the obfuscated
+   `product_id` Gumroad sends in pings and returns from the API; the permalink is the
+   slug after `https://gumroad.com/l/`. Put them in the PocketBase admin on
+   `billing_products.gumroadProductId` / `gumroadPermalink`. A row without both is
+   disabled in the UI.
+3. **Create an API application** (required). *Settings → Advanced → Applications*,
+   create an application with the `view_sales` scope, and copy the access token into
+   `GUMROAD_ACCESS_TOKEN`. Treat it as a password: it can read every sale.
+4. **Generate the webhook secret** (required):
+   `openssl rand -hex 32` → `GUMROAD_WEBHOOK_SECRET`.
+5. **Register resource subscriptions** (required). Repeat for each resource:
+   `sale`, `refund`, `dispute`, `dispute_won`, `cancellation`,
+   `subscription_ended`, `subscription_restarted`, `subscription_updated`:
 
-PayRam → internal: `OPEN → awaiting_payment`, `PARTIALLY_FILLED →
-partially_paid`, `FILLED`/`OVER_FILLED → paid`, `CANCELLED → cancelled`; any other
-provider status (`EXPIRED`, `FAILED`, …) maps to `failed`. Only `paid` grants the
-plan/credits, exactly once. Overpayment is recorded (never grants extra). Partial
-payment grants nothing.
+   ```bash
+   curl -X PUT https://api.gumroad.com/v2/resource_subscriptions \
+     -H "Authorization: Bearer $GUMROAD_ACCESS_TOKEN" \
+     --data-urlencode "resource_name=sale" \
+     --data-urlencode "post_url=https://<your-host>/api/webhooks/gumroad?secret=$GUMROAD_WEBHOOK_SECRET"
+   ```
 
-Invoice statuses the flow can write: `pending` (before checkout), `awaiting_payment`,
-`partially_paid`, `paid`, `failed`, `expired`, `cancelled`, `refunded`,
-`needs_review` (provider call failed after the invoice row was created — reconcile
-manually or retry checkout).
+   The host must be publicly reachable over HTTPS; Gumroad validates the URL, so
+   `localhost` will not work (use a tunnel for development).
+6. **Add the checkout custom field** (recommended). On each product, add a custom
+   field named exactly `Application Checkout Reference` (or whatever you put in
+   `GUMROAD_CHECKOUT_REFERENCE_FIELD`). Leave it **optional**. This is a second
+   correlation path; `reference` in the URL is the first.
+7. **Set the post-purchase redirect** (optional). Point the product's redirect URL at
+   `https://<your-host>/billing` so the buyer lands back on the billing page.
+8. **Send a test ping** (recommended). Gumroad's test event has `test=true`; the app
+   acknowledges it and grants nothing. Then make one real low-price purchase and
+   confirm the invoice becomes `paid`.
+9. **Optional: sign pings.** If you use the *Settings → Advanced → Ping* endpoint
+   instead of API resource subscriptions, enable **Sign pings** and set
+   `GUMROAD_WEBHOOK_SECRET` to the displayed signing secret. The app then verifies
+   `X-Gumroad-Signature` and does not need `?secret=`.
 
 ## Local development
 
 ```bash
 make bootstrap          # creates billing collections + plan catalog
-BILLING_ENABLED=true PAYRAM_BASE_URL=... PAYRAM_API_KEY=... make web
+BILLING_ENABLED=true GUMROAD_ACCESS_TOKEN=... GUMROAD_WEBHOOK_SECRET=... make web
 ```
 
-Tests use an in-memory fake provider and never touch PayRam:
+Tests use in-memory fakes and never touch Gumroad:
 
 ```bash
-.venv/bin/pytest tests/test_billing.py -q
+.venv/bin/pytest tests/test_billing.py tests/test_gumroad.py -q
 ```
 
 ## Operations
 
-- **Investigate a pending payment** — open the user's `/billing` page → the
-  invoice card, or the PocketBase `billing_invoices` / `billing_payment_events`
-  rows. The invoice's `status` and `error` fields show what happened.
+- **Investigate a pending payment** — open the user's `/billing` page → the invoice
+  card, or the PocketBase `billing_invoices` / `billing_payment_events` rows. The
+  invoice's `status` and `error` fields show what happened.
 - **Retry reconciliation** — the invoice card's **Check status** button calls
-  `POST /billing/invoices/{id}/check`, which re-reads authoritative state from
-  PayRam and fulfils if paid. Safe to repeat (idempotent).
-- **Recover a delayed webhook** — PayRam retries final events for up to 48h; if
-  delivery is exhausted, use **Check status** or re-open the return page. Nothing
-  requires the browser to stay open.
-- **Confirm fulfilment** — a plan invoice has `status=paid`, `fulfilledAt` set,
-  a `billing_entitlements` row, and (for Cloud + Managed AI) a
-  `credit_transactions` row with `idempotencyKey = invoice:<id>:credits`.
+  `POST /billing/invoices/{id}/check`, which re-reads the sale from Gumroad and
+  fulfils if paid. Safe to repeat (idempotent).
+- **Recover a delayed webhook** — use **Check status**. With a sale id it re-reads
+  that sale; without one it searches the newest page of the product's sales for the
+  invoice's `correlationToken` (in `url_params.reference` or the custom field) and
+  fulfils on a match. Nothing requires the browser to stay open.
+- **Confirm fulfilment** — a plan invoice has `status=paid`, `fulfilledAt` set, a
+  `billing_entitlements` row, and (for Cloud + Managed AI) a `credit_transactions`
+  row with `idempotencyKey = invoice:<id>:credits`.
 - **Extend a plan manually** — create the entitlement row, or let the user buy
   another period; renewals stack from the current expiry while it is unexpired.
-- **Grant managed-AI credits** — append a `grant` row to `credit_transactions`
-  with a unique `idempotencyKey` (never edit history).
-- **Refunds** — PayRam crypto payments are not auto-refundable here. Record a
-  compensating `adjustment` row and set the invoice `status=refunded`.
-- **Rotate the API key** — update `PAYRAM_API_KEY` (and the webhook signing
-  secret if PayRam re-signs with it), restart the web process, then send a test
-  payment. Existing invoices are unaffected.
-- **After an outage** — invoices left `pending`/`awaiting_payment` can be
-  reconciled from the UI; no data is lost.
+- **Grant managed-AI credits** — append a `grant` row to `credit_transactions` with a
+  unique `idempotencyKey` (never edit history).
+- **Refunds** — issue the refund in Gumroad. The `refund` ping revokes access and
+  reverses credits automatically; a partial refund is flagged `needs_review` for a
+  human decision.
+- **Rotate the API token** — create a new Gumroad application token, update
+  `GUMROAD_ACCESS_TOKEN`, restart the web process, then send a test ping. Existing
+  invoices are unaffected.
+- **After an outage** — invoices left `pending`/`awaiting_payment` can be reconciled
+  from the UI; no data is lost.
 
 ## Troubleshooting
 
 | Symptom | Cause / fix |
 | --- | --- |
-| "Payment provider not configured" | `PAYRAM_BASE_URL`/`PAYRAM_API_KEY` unset; restart the web process after setting them. |
-| No plan buttons at all | No active `billing_products` (the page shows the empty state). The button is only disabled for "not configured". |
-| "Billing is disabled." after clicking | `BILLING_ENABLED=false` while PayRam is configured — the buttons render but the service refuses. |
-| Webhook returns 401 | Signature mismatch — wrong `PAYRAM_API_KEY`/`PAYRAM_WEBHOOK_SECRET`, or a proxy altered the body. |
-| Webhook returns 503 | PayRam unreachable during authoritative re-read; PayRam retries automatically. |
-| Webhook for an unknown reference | Stored with `processed=true` and `error="unknown provider reference"`, returns 200 — inspect `billing_payment_events`. |
-| Paid but no plan | Check the invoice; press **Check status**. Look for a `billing_payment_events` row with an `error`, or an invoice in `needs_review`. |
+| "Payment provider not configured" | `GUMROAD_ACCESS_TOKEN` or `GUMROAD_WEBHOOK_SECRET` unset; restart the web process after setting them. |
+| "That plan is not linked to a Gumroad product yet" | Fill `gumroadProductId` and `gumroadPermalink` on the product row. |
+| No plan buttons at all | No active `billing_products` (the page shows the empty state). |
+| "Billing is disabled." after clicking | `BILLING_ENABLED=false` while Gumroad is configured — the buttons render but the service refuses. |
+| Webhook returns 401 | Missing/wrong `?secret=` (or a bad/stale `X-Gumroad-Signature`); compare `GUMROAD_WEBHOOK_SECRET` with the registered URL. |
+| Webhook returns 400 | Malformed body / unknown `resource_name` / missing `sale_id`/`subscription_id` — inspect the delivery. |
+| Webhook returns 503 | Gumroad API unreachable during the authoritative re-read; Gumroad retries. |
+| Webhook for an unknown reference | Stored with `processed=true` and `error="unknown provider reference"`, returns 200 — usually a sale made outside our checkout. |
+| Paid but no plan | Check the invoice; press **Check status**. Look for a `billing_payment_events` row with an `error`, or an invoice in `needs_review` (wrong product/amount, partial refund). |
+| Discounted purchase stuck | The paid amount no longer covers the catalog price; the invoice is `needs_review`. Do not use discount codes on these products, or adjust the catalog price. |
 | "managed-AI allowance is used up" | Expected: that project has no LLM integration. Buy credits **and** add keys on Connections — credits alone cannot generate. |
 | BYO project still charged | It has no enabled `llm` integration — add one; BYO is detected from an enabled `integrations` row in category `llm`. |
 | PocketBase permission errors | Re-run `make bootstrap` (collections must be locked/superuser-only). |
+
+## Limitations and unverified behaviour
+
+- **No live payment was made while implementing this.** The adapter was verified
+  against Gumroad's public v2 API reference and its open-source server; every test
+  uses fakes. Run one real low-price purchase per product before launch.
+- **API resource subscriptions are unsigned.** The URL secret is the credential;
+  rotate it and re-register the subscriptions if it leaks. Enabling Gumroad ping
+  signing (Settings → Advanced → Ping) is stronger but applies to that endpoint, not
+  to API resource subscriptions.
+- **No arbitrary amounts.** Gumroad has no create-charge/session API and no API price
+  creation. Only catalog products can be sold; `POST /api/checkout` and the old
+  self-hosted checkout page were removed.
+- **Direct product-page purchases are not auto-attributed.** A buyer who finds the
+  Gumroad product page without our `reference` parameter pays, but the app records
+  the event as unknown. Use the checkout button, or reconcile manually.
+- **Prices must match exactly.** A discount code or a changed Gumroad price makes the
+  verified amount differ from the catalog and parks the invoice in `needs_review`.
+- **Partial refunds are not prorated.** They are flagged for review; only a full
+  refund automatically revokes access and reverses credits.
+- **Plan changes are not re-priced.** `subscription_updated` is recorded; changing
+  the entitlement's terms is an operator decision.
+- **A dispute suspends access** until `dispute_won`; that policy is a product choice,
+  not a Gumroad requirement.
+- **Renewals need a Gumroad membership product.** A one-time product requires the
+  buyer to check out again.

@@ -27,7 +27,7 @@ External dependencies:
 | Qdrant | HTTP endpoint; default `http://127.0.0.1:6333`, overridable per project integration |
 | Provider APIs | LLM / embeddings / rerank / images / WordPress — configured per project in the UI |
 | Google Ads, SERP | Optional research capabilities; the platform runs without them |
-| PayRam | Optional; only when `BILLING_ENABLED=true` (see [BILLING.md](BILLING.md)) |
+| Gumroad | Optional; only when `BILLING_ENABLED=true` (see [BILLING.md](BILLING.md)) |
 
 Python 3.12 venv expected (`.venv/bin/python`). Node.js is needed only to build CSS.
 
@@ -178,8 +178,9 @@ minutes.
       `.env.example` ships a smaller single-box profile (2 / 3 / 4 / 2 / 1).
 - [ ] Qdrant reachable and sized for your embedding dimensions (per project+model
       collections are created on first index run)
-- [ ] If billing is enabled: `PAYRAM_BASE_URL`/`PAYRAM_API_KEY` set and the webhook
-      registered (see [BILLING.md](BILLING.md))
+- [ ] If billing is enabled: `GUMROAD_ACCESS_TOKEN`/`GUMROAD_WEBHOOK_SECRET` set,
+      every sold product linked (`gumroadProductId`, `gumroadPermalink`), and the
+      resource subscriptions registered (see [BILLING.md](BILLING.md))
 
 ## 5. Health & monitoring
 

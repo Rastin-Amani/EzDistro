@@ -143,19 +143,22 @@ provider is configured; the run's **SERP** tab shows what was actually observed.
 The reaper (schedule loop, every ~60 s) also requeues or fails articles/topics that
 are parked in `generating`/`publishing` with no live job after 15 minutes.
 
-## Payments (PayRam — optional, only when billing is enabled)
+## Payments (Gumroad — optional, only when billing is enabled)
 
 | Failure | Retry? | Attempts | Backoff | User-visible | Permanent? | Manual recovery |
 |---|---|---|---|---|---|---|
-| checkout call times out/5xx | **no** (single call, 20 s timeout) | 1 | — | invoice `needs_review` + error | no | press **Check status**, or retry checkout |
-| webhook signature mismatch / unset secret | **no** | — | — | `401` to PayRam; event not stored | n/a | fix `PAYRAM_API_KEY` / `PAYRAM_WEBHOOK_SECRET` |
+| checkout URL build fails (no permalink / provider error) | **no** | 1 | — | toast + invoice `failed` with `error` | no | fix the product mapping, retry checkout |
+| webhook secret mismatch / unset secret | **no** | — | — | `401` to Gumroad; event not stored | n/a | fix `GUMROAD_WEBHOOK_SECRET` (and the registered URL) |
 | webhook for an unknown reference | n/a | — | — | stored `processed=true` with `error="unknown provider reference"`, returns 200 | n/a | inspect `billing_payment_events` |
-| authoritative re-read fails (PayRam unreachable) | PayRam retries delivery | — | provider-side (up to 48 h) | `503`; invoice unchanged | no | **Check status** or reopen the return page |
+| authoritative re-read fails (Gumroad unreachable) | Gumroad retries delivery | — | provider-side | `503`; invoice unchanged | no | **Check status** or reopen the return page |
+| sale product/amount does not match the invoice | **no** | — | — | invoice `needs_review` + error | yes (needs a human) | refund in Gumroad, or correct the catalog/mapping |
 | duplicate webhook | deduplicated by event key | — | — | 200 | n/a | none |
+| partial refund | **no** | — | — | invoice `needs_review`, access kept | yes | decide manually in the admin |
 | unknown provider status | n/a | — | — | invoice maps to `failed` | n/a | reconcile in the admin (`status=paid` + entitlement) |
 
-Only `paid` grants a plan/credits, exactly once. A webhook is never trusted for the
-amount: the service re-reads the invoice from PayRam. See [BILLING.md](BILLING.md).
+Only a verified `paid` sale grants a plan/credits, exactly once. A webhook is never
+trusted for the amount: the service re-reads the sale from Gumroad
+(`GET /v2/sales/{id}`). See [BILLING.md](BILLING.md).
 
 ## Worker crash simulations (kill + restart)
 

@@ -57,7 +57,7 @@ an already-configured provider untouched when the env values are empty.
 
 | Variable | Default | Effect |
 |---|---|---|
-| `PUBLIC_APP_URL` | `http://localhost:8000` | Canonical public origin. It builds the OAuth callback **fallback** and the `oauth_callback_url`; the live callback follows the origin the browser actually reached (`https://<host>/auth/oauth2/callback`). Billing return URLs are configured in PayRam, not here. Register the callback URL **exactly** at both providers |
+| `PUBLIC_APP_URL` | `http://localhost:8000` | Canonical public origin. It builds the OAuth callback **fallback** and the `oauth_callback_url`; the live callback follows the origin the browser actually reached (`https://<host>/auth/oauth2/callback`). Billing return URLs are the product's post-purchase redirect configured in Gumroad, not here. Register the callback URL **exactly** at both providers |
 | `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | *(empty)* | Google Cloud OAuth 2.0 Web client. Authorized redirect URI: `https://your-app.example.com/auth/oauth2/callback` |
 | `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET` | *(empty)* | GitHub OAuth App (Settings → Developer settings → OAuth Apps). Authorization callback URL: the same `/auth/oauth2/callback` |
 
@@ -160,17 +160,19 @@ Self-hosted deployments with their own provider keys are unmetered. See
 | Variable | Default | Effect |
 |---|---|---|
 | `BILLING_ENABLED` | `false` | Turns on the `/billing` page **and** managed-AI metering. With `true` and no LLM integration on a project, generation is refused when credits run out |
-| `BILLING_PROVIDER` | `payram` | Payments adapter name |
-| `BILLING_CURRENCY` | `USD` | Fallback label when a product row has no `currency`; PayRam charges USD |
+| `BILLING_PROVIDER` | `gumroad` | Payments adapter name |
+| `BILLING_CURRENCY` | `USD` | Fallback label when a product row has no `currency` |
 | `BILLING_ARTICLE_COST` | `1` | Managed-AI credits per article generation |
-| `BILLING_OVERPAYMENT_POLICY` | `record` | Recorded but **not read** by current code (overpayments are always recorded, never granted) |
-| `BILLING_CHECKOUT_COOLDOWN_SECONDS` | `5` | Minimum seconds between two checkout creations for one user |
-| `PAYRAM_BASE_URL` | *(empty)* | PayRam Site URL (dashboard → Settings → Site URL) |
-| `PAYRAM_API_KEY` | *(empty)* | Project API key (server-side only) |
-| `PAYRAM_WEBHOOK_SECRET` | *(empty)* | Distinct HMAC signing secret; defaults to the API key |
-| `PAYRAM_TIMEOUT_SECONDS` | `20` | Provider call timeout |
-| `PAYRAM_CARD_ONRAMP_ENABLED` | `true` | Show the card/fiat hand-off on the checkout page. Also requires Cards enabled for the project in PayRam's Payment Options, and is always hidden for a currency/network-restricted payment |
-| `SUPPORT_URL` | *(empty)* | Support link (`mailto:` or `https://`) shown while a card payment is still processing; empty hides it |
+| `BILLING_CHECKOUT_COOLDOWN_SECONDS` | `5` | Reuse a just-created open invoice instead of stacking duplicates |
+| `GUMROAD_ACCESS_TOKEN` | *(empty)* | Seller API token (Gumroad → Settings → Advanced → Applications). Server-side only; it can read every sale |
+| `GUMROAD_WEBHOOK_SECRET` | *(empty)* | Shared secret in the webhook URL (also the ping-signing secret if enabled). Unset rejects every ping |
+| `GUMROAD_CHECKOUT_BASE_URL` | `https://gumroad.com/l` | Product page base used to build the checkout URL |
+| `GUMROAD_CHECKOUT_REFERENCE_FIELD` | `Application Checkout Reference` | Custom checkout field carrying the invoice's correlation token |
+| `GUMROAD_TIMEOUT_SECONDS` | `20` | Gumroad API timeout |
+
+Billing stays **off** unless `BILLING_ENABLED=true` *and* Gumroad is configured
+(`GUMROAD_ACCESS_TOKEN` + `GUMROAD_WEBHOOK_SECRET`); a half-configured instance is
+unmetered rather than paywalled.
 
 ### Analytics (optional; off unless a website ID is set)
 

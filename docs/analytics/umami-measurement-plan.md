@@ -115,7 +115,7 @@ referrer when the rate looks implausibly high.
 - **Ad blockers** can drop the tracker; server-side mutations still succeed, so
   event counts are a floor, not a census.
 - **Do Not Track** is honoured: browsers sending it are not counted at all.
-- **Not a billing ledger.** Revenue truth lives in the PayRam invoices and the
+- **Not a billing ledger.** Revenue truth lives in the Gumroad sales and the
   append-only credits ledger; `purchase_completed` is a conversion signal.
 - **Self-hosted installs** have no website ID and report nothing — intentional.
 - **Dev/staging** is excluded by `UMAMI_DOMAINS`: on any hostname not listed,
