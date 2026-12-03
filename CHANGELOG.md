@@ -7,6 +7,28 @@ release builds on. Format is based on [Keep a Changelog](https://keepachangelog.
 > `APP_VERSION` in `app/config.py` tracks the release tag (env-overridable
 > app label).
 
+## [v1.33.0] — 2026-12-03
+
+### Added
+- **Distribution workspace.** A project tab that answers "where should this
+  article be published besides my site?" — it matches one source piece against
+  a curated platform catalog, prepares a destination-specific contribution with
+  a deliberate link decision, and records the public URL afterwards. Publication
+  stays manual; nothing posts anywhere. Reddit, Quora, Stack Overflow and
+  editorial pitches stay `needs_research` until the user names a specific
+  destination, and without a SERP source every match is marked provisional.
+  Adds `distribution_campaigns` / `distribution_opportunities`, 4 prompt types
+  and the `find_distribution_opportunities`, `generate_distribution_draft` and
+  `distribution_sync` job types.
+- **Local dev sign-in bypass.** `DEV_AUTO_LOGIN_EMAIL` signs in as one user
+  without the OAuth round trip when `ENV` is not `production`; ignored in
+  production.
+
+### Fixed
+- **A Gumroad return link without an invoice number showed "payment not
+  found".** Gumroad sends buyers back to a fixed per-product URL, so the return
+  page now reconciles the newest open invoice of the signed-in user.
+
 ## [v1.32.0] — 2026-12-02
 
 ### Fixed
