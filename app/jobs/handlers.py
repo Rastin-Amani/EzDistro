@@ -39,6 +39,10 @@ JOB_TYPES = (
     "wordpress_sync",
     "research_run",
     "analyze_landing_page",
+    # distribution workspace (external publishing preparation)
+    "find_distribution_opportunities",
+    "generate_distribution_draft",
+    "distribution_sync",
 )
 
 
@@ -75,6 +79,7 @@ def ensure_registered() -> None:
             return
         # Importing these modules triggers @register_job side effects.
         from app.services import (  # noqa: F401
+            distribution,
             image_planning,
             images,
             indexing,

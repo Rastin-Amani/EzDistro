@@ -564,6 +564,17 @@ async def handle_assemble_article(ctx: JobContext) -> dict[str, Any]:
         created_by="worker",
     )
     articles.record_generated(article_id, html, int(revision.get("revision") or 0))
+    # A material change to the source invalidates prepared external drafts; flag
+    # them (never silently rewrite). Bookkeeping must not fail the assembly.
+    try:
+        from app.services.distribution import mark_source_changed
+
+        mark_source_changed(ctx.pb, article_id=article_id, project_id=ctx.project_id)
+    except Exception as exc:
+        ctx.warning(
+            "could not flag distribution drafts after assembly",
+            {"error": f"{type(exc).__name__}: {exc}"[:300]},
+        )
     if topic:
         TopicRepo(ctx.pb).set_status(topic["id"], "review")
 

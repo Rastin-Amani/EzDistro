@@ -318,6 +318,18 @@ async def handle_publish_article(ctx: JobContext) -> dict[str, Any]:
             entity_type="article",
             entity_id=article_id,
         )
+        # Distribution workspace: point pending link recommendations at the real
+        # URL, flag stale drafts on an update, and optionally recommend a
+        # campaign on first publish. Separate job — never delays this publish.
+        JobRepo(ctx.pb).create(
+            project=ctx.project_id,
+            type="distribution_sync",
+            payload={"articleId": article_id, "event": "update" if was_published else "publish"},
+            idempotency_key=f"distribution:sync:{article_id}:{int(time.time())}",
+            max_attempts=2,
+            entity_type="article",
+            entity_id=article_id,
+        )
 
     ctx.stage_completed("publishing", ("Article updated on WordPress"))
     ctx.progress(100, stage="done", message=("Article updated on WordPress"))
