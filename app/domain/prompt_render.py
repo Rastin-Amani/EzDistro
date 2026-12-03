@@ -99,6 +99,19 @@ def variable_labels() -> dict[str, str]:
         "research_summary": ("Aggregated research counts for this run"),
         # WordPress taxonomy
         "categories": ("The site's existing WordPress categories (JSON list)"),
+        # distribution workspace
+        "distribution_source": (
+            "Source material to distribute (title, keyword, live URL, plain-text summary)"
+        ),
+        "distribution_catalog": ("Platform catalog the recommendation may choose from"),
+        "distribution_evidence": ("Live research evidence for current discussions and rules"),
+        "distribution_goal": ("The user's distribution goal in their own words"),
+        "distribution_opportunity": ("The chosen opportunity (platform, destination, brief)"),
+        "distribution_link_policy": ("The destination's current link policy"),
+        "source_url": ("The source article's live URL, empty until published"),
+        "draft_link_destination": (
+            "URL the draft may link to — empty when the source is not published yet"
+        ),
     }
 
 

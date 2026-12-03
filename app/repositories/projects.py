@@ -128,6 +128,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         "schedule_interval_minutes": 1440,
         "wp_status": "publish",
     },
+    "distribution": {"autoRecommendOnPublish": False},
 }
 
 SETTINGS_FIELDS = tuple(DEFAULT_SETTINGS.keys())

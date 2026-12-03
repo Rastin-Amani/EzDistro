@@ -269,6 +269,8 @@ COLLECTIONS: list[dict[str, Any]] = [
             json_field("autosave"),
             json_field("autoPublish"),
             json_field("indexing"),
+            # distribution workspace preferences (auto-recommend on publish)
+            json_field("distribution"),
             # --- image generation subsystem (models are data, never code) ---
             t("imageCoverProvider"),
             t("imageCoverModel"),
@@ -363,6 +365,11 @@ COLLECTIONS: list[dict[str, Any]] = [
                     "opportunity_user",
                     "category_system",
                     "category_user",
+                    # distribution workspace (external publishing)
+                    "distribution_system",
+                    "distribution_user",
+                    "distribution_draft_system",
+                    "distribution_draft_user",
                 ],
                 required=True,
             ),
@@ -1358,6 +1365,94 @@ COLLECTIONS: list[dict[str, Any]] = [
             "CREATE INDEX idx_credit_tx_invoice ON credit_transactions (invoice)",
         ],
     ),
+    # -------------------------------------------------- distribution (external)
+    # Distribution is preparation, not publishing: a campaign names one source
+    # and each opportunity is one destination plus one writing package. Nothing
+    # in here is a WordPress article, and nothing is posted automatically.
+    col(
+        "distribution_campaigns",
+        [
+            rel("project", "projects", required=True, cascade=True),
+            select("sourceType", ["article", "topic", "project"], required=True),
+            rel("sourceArticle", "articles", cascade=True),
+            rel("sourceTopic", "topics", cascade=True),
+            t("title", required=True),
+            t("goal", max_len=4000),
+            select("status", ["active", "completed", "archived"]),
+            json_field("recommendation"),
+            json_field("summary"),
+            rel("lastJob", "jobs"),
+            date("lastRunAt"),
+            t("createdBy"),
+        ],
+        indexes=[
+            "CREATE INDEX idx_dist_campaign_project_status ON distribution_campaigns (project, status)",
+            "CREATE INDEX idx_dist_campaign_article ON distribution_campaigns (sourceArticle)",
+            "CREATE INDEX idx_dist_campaign_topic ON distribution_campaigns (sourceTopic)",
+        ],
+    ),
+    col(
+        "distribution_opportunities",
+        [
+            rel("project", "projects", required=True, cascade=True),
+            rel("campaign", "distribution_campaigns", required=True, cascade=True),
+            rel("sourceArticle", "articles", cascade=True),
+            rel("sourceTopic", "topics", cascade=True),
+            t("platformKey", required=True),
+            t("platform"),
+            t("destinationName"),
+            t("destinationUrl"),
+            select(
+                "status",
+                ["suggested", "preparing", "ready", "published", "dismissed"],
+                required=True,
+            ),
+            select("fit", ["strong", "possible", "needs_research"]),
+            select(
+                "benefit",
+                ["search_visibility", "referral_traffic", "audience_building", "editorial_link"],
+            ),
+            select(
+                "dependency",
+                ["none", "waiting_for_source", "needs_evidence", "needs_account"],
+            ),
+            boolean("provisional"),
+            t("audience", max_len=2000),
+            t("format"),
+            t("headline"),
+            t("opening", max_len=8000),
+            t("whyFit", max_len=8000),
+            t("requirements", max_len=8000),
+            t("linkPolicy", max_len=8000),
+            t("nextAction"),
+            date("dueDate"),
+            json_field("evidence"),
+            date("lastCheckedAt"),
+            json_field("link"),
+            json_field("claims"),
+            t("instructions", max_len=8000),
+            t("draftHeadline"),
+            t("draftBody", max_len=100_000),
+            num("draftVersion"),
+            boolean("draftEdited"),
+            json_field("draftHistory"),
+            date("draftGeneratedAt"),
+            boolean("sourceStale"),
+            t("dismissedReason", max_len=2000),
+            t("publishedUrl"),
+            t("publicationNotes", max_len=8000),
+            date("publishedAt"),
+            t("fingerprint", required=True),
+            rel("lastJob", "jobs"),
+            t("createdBy"),
+        ],
+        indexes=[
+            # One opportunity per (project, source, platform, destination).
+            "CREATE UNIQUE INDEX idx_dist_opp_project_fingerprint ON distribution_opportunities (project, fingerprint)",
+            "CREATE INDEX idx_dist_opp_project_status ON distribution_opportunities (project, status)",
+            "CREATE INDEX idx_dist_opp_campaign ON distribution_opportunities (campaign)",
+        ],
+    ),
 ]
 
 
@@ -1414,6 +1509,99 @@ DEFAULT_PROMPTS: dict[str, str] = {
     "output_validation": "You are a strict structured-output validator.\n\nThe model output below is supposed to match the required JSON schema.\n\nYour job is to repair the output.\n\n## RULES\n\n1. Return valid JSON only.\n2. Preserve valid information.\n3. Remove prose outside the JSON.\n4. Repair malformed JSON.\n5. Normalize incorrect field types.\n6. Remove fields not allowed by the schema.\n7. Do not invent missing factual information.\n8. Do not silently change content meaning.\n9. If a value is genuinely unavailable, use the schema's allowed empty/null representation.\n10. Ensure arrays and objects are syntactically valid.\n\n## EXPECTED SCHEMA\n\n{{ output_schema }}\n\n## INVALID OUTPUT\n\n{{ raw_output }}\n\nReturn ONLY corrected JSON.",
     "validation": "You are a strict structured-output validator.\n\nThe model output below is supposed to match the required JSON schema.\n\nYour job is to repair the output.\n\n## RULES\n\n1. Return valid JSON only.\n2. Preserve valid information.\n3. Remove prose outside the JSON.\n4. Repair malformed JSON.\n5. Normalize incorrect field types.\n6. Remove fields not allowed by the schema.\n7. Do not invent missing factual information.\n8. Do not silently change content meaning.\n9. If a value is genuinely unavailable, use the schema's allowed empty/null representation.\n10. Ensure arrays and objects are syntactically valid.\n\n## EXPECTED SCHEMA\n\n{{ output_schema }}\n\n## INVALID OUTPUT\n\n{{ raw_output }}\n\nReturn ONLY corrected JSON.",
     "content_refresh_system": 'You are a senior SEO content strategist responsible for improving existing articles.\n\nYour task is to identify legitimate opportunities to improve an existing page using actual search and reader evidence.\n\n## PRINCIPLE\n\nDo not update content simply because a new keyword exists.\n\nUpdate content when the evidence indicates that users have a legitimate unanswered or poorly answered need.\n\n## INPUTS\n\nExisting article:\n{{ article }}\n\nSearch Console queries:\n{{ search_console_queries }}\n\nSearch performance:\n{{ search_performance }}\n\nCurrent rankings:\n{{ rankings }}\n\nRelated queries:\n{{ related_queries }}\n\nCurrent research:\n{{ research }}\n\nLanguage:\n{{ language }}\n\nLocale:\n{{ locale }}\n\n## ANALYZE\n\nIdentify:\n\n- questions the page already answers well\n- questions users appear to have that the page does not answer\n- terminology that could improve clarity\n- sections that are outdated\n- claims that require verification\n- opportunities for stronger examples\n- opportunities for better internal links\n- opportunities to clarify search intent\n\n## DO NOT\n\nDo not insert queries mechanically.\n\nDo not add sections for every query.\n\nDo not increase length without adding value.\n\nDo not change dates without substantive content changes.\n\nDo not rewrite strong passages unnecessarily.\n\n## OUTPUT\n\nReturn JSON:\n\n{\n  "update_required": true,\n  "reason": "...",\n  "changes": [\n    {\n      "type": "expand|rewrite|remove|add|link|verify",\n      "section": "...",\n      "reason": "...",\n      "evidence": "...",\n      "action": "..."\n    }\n  ]\n}\n\nOutput ONLY JSON.',
+    # ------------------------------------------------------- distribution
+    "distribution_system": (
+        "You are a distribution strategist. You decide where one finished piece of\n"
+        "content genuinely belongs and what specific contribution would help that\n"
+        "audience — not where a link could be dropped.\n\n"
+        "## HARD RULES\n\n"
+        "1. Choose platforms ONLY from the supplied catalog. Never add a platform.\n"
+        "2. Never invent a subreddit, forum thread, question, publication, editor or URL.\n"
+        "   When a platform needs a specific destination and none is supplied, say so\n"
+        "   and label the fit 'needs_research'.\n"
+        "3. Never invent community rules. Use the catalog's link policy, and treat the\n"
+        "   current rules of a named destination as unverified unless research evidence\n"
+        "   proves them.\n"
+        "4. Fit means: would this audience find this contribution genuinely useful?\n"
+        "   Popularity or a possible link is not a reason. Be willing to return few\n"
+        "   opportunities, or none.\n"
+        "5. A link is optional. When a destination's rules discourage links, recommend\n"
+        "   publishing the same contribution without one.\n"
+        "6. Never claim first-hand experience, statistics, customers or results that are\n"
+        "   not in the supplied source.\n\n"
+        "## OUTPUT\n\n"
+        "Return ONLY JSON:\n"
+        '{"opportunities": ['
+        '{"platform_key": "catalog key", '
+        '"destination_name": "specific community/publication, or the platform name", '
+        '"destination_url": "known URL or empty", '
+        '"audience": "who reads this destination", '
+        '"format": "contribution format", '
+        '"headline": "working title", '
+        '"opening": "the first paragraph of the contribution", '
+        '"why_fit": "why this audience benefits", '
+        '"next_action": "one concrete next step", '
+        '"benefit": "search_visibility|referral_traffic|audience_building|editorial_link", '
+        '"fit": "strong|possible|needs_research", '
+        '"link_include": true, '
+        '"link_anchor": "descriptive anchor text", '
+        '"link_placement": "where the link belongs", '
+        '"link_reason": "why it helps the reader there", '
+        '"link_fallback": "what to do when the destination forbids links", '
+        '"requirements": "account/rules constraints", '
+        '"claims_to_check": [{"claim": "claim in the source that needs support", "needs": "what would support it"}]'
+        "}]}\n"
+    ),
+    "distribution_user": (
+        "Find the few destinations this content genuinely belongs in.\n\n"
+        "## SOURCE\n\n{{ distribution_source }}\n\n"
+        "## GOAL\n\n{{ distribution_goal }}\n\n"
+        "## PLATFORM CATALOG (choose only from these keys)\n\n{{ distribution_catalog }}\n\n"
+        "## RESEARCH EVIDENCE\n\n{{ distribution_evidence }}\n\n"
+        "## CONTEXT\n\n"
+        "Language: {{ language }}\nLocale: {{ locale }}\nAudience: {{ audience }}\n"
+        "Live source URL: {{ source_url }}\n\n"
+        "Return at most 5 opportunities. If the evidence does not support a named\n"
+        "destination, return the platform with fit 'needs_research' and no invented URL.\n"
+        'Return {"opportunities": []} when nothing is genuinely worth the effort.\n'
+    ),
+    "distribution_draft_system": (
+        "You write a contribution for ONE external destination. It must be worth\n"
+        "reading without the link.\n\n"
+        "## RULES\n\n"
+        "1. Match the destination's format and its supplied link policy. If links are\n"
+        "   discouraged, write the contribution so it works without one.\n"
+        "2. Put the useful substance in the contribution. Never write a teaser whose only\n"
+        "   purpose is to send the reader elsewhere.\n"
+        "3. Use only facts present in the source material. Never invent experience,\n"
+        "   numbers, customers, quotes or results.\n"
+        "4. When a link belongs, write [[LINK]] at the exact sentence where the reader\n"
+        "   would want it. Never write a URL. Never add a separate link section.\n"
+        "5. When no link belongs, omit [[LINK]] entirely and set link.include to false.\n"
+        "6. Write in the source language and in that destination's register. No hashtag\n"
+        "   walls, no engagement bait, no AI filler.\n\n"
+        "## OUTPUT\n\n"
+        "Return ONLY JSON:\n"
+        '{"headline": "...", "body": "the complete contribution text", '
+        '"link": {"include": true, "anchor": "descriptive anchor", '
+        '"placement": "the sentence it belongs to", "reason": "why it helps the reader", '
+        '"fallback": "what to do if links are not allowed"}, '
+        '"instructions": ["how to submit on this destination"], '
+        '"claims": [{"claim": "claim made", "needs": "supporting evidence required"}]}\n'
+    ),
+    "distribution_draft_user": (
+        "Write the contribution for this destination.\n\n"
+        "## SOURCE\n\n{{ distribution_source }}\n\n"
+        "## DESTINATION\n\n{{ distribution_opportunity }}\n\n"
+        "## LINK POLICY\n\n{{ distribution_link_policy }}\n\n"
+        "## LINK DESTINATION\n\n{{ draft_link_destination }}\n\n"
+        "## CONTEXT\n\n"
+        "Language: {{ language }}\nLocale: {{ locale }}\nAudience: {{ audience }}\n"
+        "Brand: {{ brand_name }}\nBrand voice: {{ brand_voice }}\n\n"
+        "If LINK DESTINATION is empty the source is not published yet: write [[LINK]]\n"
+        "where the link belongs and never invent a URL.\n"
+        "Output ONLY the JSON object.\n"
+    ),
 }
 
 

@@ -42,6 +42,11 @@ PROMPT_TYPES = (
     # WordPress taxonomy: choose the article's category from the site's own
     "category_system",
     "category_user",
+    # distribution workspace (external publishing)
+    "distribution_system",
+    "distribution_user",
+    "distribution_draft_system",
+    "distribution_draft_user",
 )
 
 
