@@ -90,6 +90,21 @@ async def billing_checkout(request: Request, product_code: str = Form("")):
 # ---------------------------------------------------------------------------
 # Checkout return + invoice status
 # ---------------------------------------------------------------------------
+async def _reconcile_newest_open(service: BillingService, user_id: str) -> dict[str, Any] | None:
+    """Settle the newest open invoice of a user who came back from Gumroad.
+
+    Gumroad links buyers back to a fixed per-product URL, so that link cannot
+    carry the invoice number: the invoice just paid is the newest open one.
+    """
+    newest: dict[str, Any] | None = None
+    for candidate in service.invoices.list_open_for_user(user_id)[:5]:
+        settled = await service.reconcile_invoice(candidate)
+        if settled.get("status") not in ("pending", "awaiting_payment"):
+            return settled
+        newest = newest or settled
+    return newest
+
+
 @router.get("/billing/checkout/return", response_class=HTMLResponse)
 @page_guard("Something went wrong confirming your payment — please try again.")
 async def billing_return(request: Request, invoice: str = ""):
@@ -97,14 +112,15 @@ async def billing_return(request: Request, invoice: str = ""):
     the invoice is reconciled against Gumroad and its stored state shown."""
     user = require_user(request)
     service = _billing(request)
+    user_id = str(user.get("id") or "")
     record = service.invoices.by_number(invoice) if invoice else None
-    if record and (
-        str(record.get("user") or "") == str(user.get("id") or "") or user.get("role") == "admin"
-    ):
+    if record and (str(record.get("user") or "") == user_id or user.get("role") == "admin"):
         if record.get("status") in ("pending", "awaiting_payment", "partially_paid"):
             record = await service.reconcile_invoice(record)
     else:
         record = None
+    if record is None:
+        record = await _reconcile_newest_open(service, user_id)
     return templates.TemplateResponse(
         request,
         "pages/billing/return.html",

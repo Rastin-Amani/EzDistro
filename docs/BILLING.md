@@ -86,7 +86,7 @@ The only checkout entry point is the authenticated HTMX route:
 | Route | Purpose |
 | --- | --- |
 | `POST /billing/checkout` | Validates the product in the local catalog, creates a `pending` invoice, stores a high-entropy `correlationToken`, and returns `HX-Redirect` to the Gumroad product URL. |
-| `GET /billing/checkout/return?invoice=…` | Landing page after checkout. Reconciles the invoice against Gumroad; never grants from the query string. |
+| `GET /billing/checkout/return?invoice=…` | Landing page after checkout. Reconciles the invoice against Gumroad; never grants from the query string. Without `invoice=` (Gumroad's own return link cannot carry it) it settles the newest open invoice of the signed-in user. |
 | `POST /billing/invoices/{id}/check` | **Check status** button. Re-reads the sale from Gumroad and fulfils if paid (idempotent). |
 | `POST /api/webhooks/gumroad?secret=…` (alias `/api/gumroad/webhook`) | Gumroad ping endpoint. Authenticated, deduped, and verified against the API before granting. |
 
@@ -253,8 +253,12 @@ Do these once per environment. Steps marked **required** block checkout.
    field named exactly `Application Checkout Reference` (or whatever you put in
    `GUMROAD_CHECKOUT_REFERENCE_FIELD`). Leave it **optional**. This is a second
    correlation path; `reference` in the URL is the first.
-7. **Set the post-purchase redirect** (optional). Point the product's redirect URL at
-   `https://<your-host>/billing` so the buyer lands back on the billing page.
+7. **Link buyers back** (Gumroad has no automatic post-purchase redirect: the
+   historical `custom_delivery_url` is deprecated upstream and always `nil`). Put a
+   link to `https://<your-host>/billing/checkout/return` in each product's **Content**
+   tab and set the receipt **Button text** (API: `custom_view_content_button_text`) to
+   e.g. `Open EzDistro`; the receipt page then hands the buyer back in one click. The
+   ping still activates the plan without the buyer doing anything.
 8. **Send a test ping** (recommended). Gumroad's test event has `test=true`; the app
    acknowledges it and grants nothing. Then make one real low-price purchase and
    confirm the invoice becomes `paid`.
@@ -317,6 +321,7 @@ Tests use in-memory fakes and never touch Gumroad:
 | Webhook returns 503 | Gumroad API unreachable during the authoritative re-read; Gumroad retries. |
 | Webhook for an unknown reference | Stored with `processed=true` and `error="unknown provider reference"`, returns 200 — usually a sale made outside our checkout. |
 | Paid but no plan | Check the invoice; press **Check status**. Look for a `billing_payment_events` row with an `error`, or an invoice in `needs_review` (wrong product/amount, partial refund). |
+| Paid but *nothing* exists on Gumroad | The seller bought their own product: Gumroad says "This will be a test purchase as you are the creator…", charges nothing, creates no sale and sends no ping — so the invoice stays `awaiting_payment` forever. Test from a second Gumroad account. |
 | Discounted purchase stuck | The paid amount no longer covers the catalog price; the invoice is `needs_review`. Do not use discount codes on these products, or adjust the catalog price. |
 | "managed-AI allowance is used up" | Expected: that project has no LLM integration. Buy credits **and** add keys on Connections — credits alone cannot generate. |
 | BYO project still charged | It has no enabled `llm` integration — add one; BYO is detected from an enabled `integrations` row in category `llm`. |

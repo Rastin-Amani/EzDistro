@@ -867,6 +867,32 @@ def test_return_page_renders_when_invoice_unknown():
     assert "could not find that payment" in body
 
 
+def test_return_page_without_invoice_settles_the_newest_open_invoice(monkeypatch):
+    """Gumroad links buyers back to a fixed URL, so the invoice number is absent."""
+    pb = _pb()
+    _seed_invoice(pb, token="tok-1")
+    sale = _sale("sale-1", amount=99.0)
+    sale.url_params = {"reference": "tok-1"}
+    provider = FakeGumroad(sales={"sale-1": sale})
+    monkeypatch.setattr("app.services.billing.get_payment_provider", lambda name: provider)
+    req = make_req(pb, make_user("u1"), "p1")
+    body = asyncio.run(billing_api.billing_return(req)).body.decode()
+    assert "Payment confirmed" in body
+    assert BillingService(pb).current_plan("u1") is not None
+
+
+def test_return_page_without_invoice_leaves_an_unpaid_invoice_pending(monkeypatch):
+    pb = _pb()
+    _seed_invoice(pb, token="tok-1")
+    monkeypatch.setattr(
+        "app.services.billing.get_payment_provider", lambda name: FakeGumroad(sales={})
+    )
+    req = make_req(pb, make_user("u1"), "p1")
+    body = asyncio.run(billing_api.billing_return(req)).body.decode()
+    assert "Waiting for confirmation" in body
+    assert BillingService(pb).current_plan("u1") is None
+
+
 # ---------------------------------------------------------------------------
 # Enforcement through the write routes
 # ---------------------------------------------------------------------------
