@@ -110,6 +110,7 @@ app/static/uploads/
 .openchamber/
 
 # Local distribution/marketing campaign output (regenerated, not product code)
-distribution/
+# Root only — app code lives in app/**/distribution/.
+/distribution/
 # Tool scratch (design briefs, screenshots) — local only
 .impeccable/
