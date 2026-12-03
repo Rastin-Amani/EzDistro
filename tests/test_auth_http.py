@@ -72,6 +72,11 @@ class _AuthUsersService:
                 return SimpleNamespace(token="tok-u1", record=record, meta={"isNew": False})
         raise ClientResponseError("no user", status=400)
 
+    def get_first_list_item(self, filter: str, query_params: dict | None = None):
+        from tests.fakes import FakeRecordService
+
+        return FakeRecordService(self._storage, "users").get_first_list_item(filter, query_params)
+
     def auth_response(self, response_data: dict[str, Any]):
         token = response_data.pop("token", "")
         record = response_data.pop("record", {})
@@ -213,6 +218,29 @@ def test_public_pages_reachable_anonymously(fake_pb):
         assert client.get("/login").status_code == 200
         assert client.get("/signup").status_code == 200
         assert client.get("/manifest.json").status_code == 200
+
+
+def test_dev_auto_login_skips_oauth_outside_production(fake_pb, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "dev_auto_login_email", "owner@x.com")
+    monkeypatch.setattr(settings, "env", "dev")
+    monkeypatch.setattr("app.middleware._dev_user_cache", None)
+    with TestClient(app) as client:
+        assert client.get("/projects").status_code == 200
+        assert client.get("/dashboard").status_code == 200
+
+
+def test_dev_auto_login_is_ignored_in_production(fake_pb, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "dev_auto_login_email", "owner@x.com")
+    monkeypatch.setattr(settings, "env", "production")
+    monkeypatch.setattr("app.middleware._dev_user_cache", None)
+    with TestClient(app) as client:
+        resp = client.get("/projects", follow_redirects=False)
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/login"
 
 
 # ---------------------------------------------------------------------------

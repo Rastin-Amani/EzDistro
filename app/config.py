@@ -106,6 +106,12 @@ class Settings(BaseSettings):
     def oauth_callback_url(self) -> str:
         return self.public_app_url.rstrip("/") + self.oauth_callback_path
 
+    # --- local dev sign-in bypass ---
+    # When set (and ENV is not production), every request is treated as this
+    # user without an OAuth round trip. Empty by default and ignored in
+    # production, so a real deployment can never pick it up.
+    dev_auto_login_email: str = ""
+
     # --- OAuth sign-in providers (written to PocketBase by bootstrap) ---
     # Google/GitHub are the only sign-in methods. Credentials live in the
     # PocketBase users collection auth options; these env vars let `make

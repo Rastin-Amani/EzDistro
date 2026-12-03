@@ -8,6 +8,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from structlog import get_logger
 
 from app.api.deps import is_disabled
+from app.config import settings
 from app.logging_config import bind_request_context, clear_request_context
 from app.pb import LazyDataPb, get_data_pb, get_pb
 from app.repositories.base import record_to_dict
@@ -105,6 +106,39 @@ def _resolve_user(token: str) -> dict | None:
 
 logger = get_logger(__name__)
 
+# Local dev auto-login: cache the resolved record briefly so every request does
+# not re-read it, and remember failures to avoid hammering an unreachable PB.
+_DEV_USER_TTL = 60.0
+_dev_user_cache: tuple[float, dict | None] | None = None
+
+
+def _dev_auto_user() -> dict | None:
+    """Sign in as `DEV_AUTO_LOGIN_EMAIL` without OAuth (local dev only).
+
+    Disabled in production and when the variable is empty, so this can never be
+    reached by a real deployment. The record is read with the admin client, so
+    no session token is minted and PocketBase's auth rules are untouched.
+    """
+    global _dev_user_cache
+    email = settings.dev_auto_login_email.strip()
+    if not email or settings.is_prod:
+        return None
+    if _dev_user_cache and time.monotonic() - _dev_user_cache[0] < _DEV_USER_TTL:
+        return _dev_user_cache[1]
+    try:
+        record = (
+            get_data_pb()
+            .collection("users")
+            .get_first_list_item(f'email="{email.replace(chr(34), "")}"')
+        )
+        user = record_to_dict(record)
+    except Exception as exc:
+        logger.warning("dev_auto_login_unavailable", error=str(exc)[:200])
+        _dev_user_cache = (time.monotonic(), None)
+        return None
+    _dev_user_cache = (time.monotonic(), user or None)
+    return user or None
+
 
 class AuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
@@ -138,6 +172,13 @@ class AuthMiddleware(BaseHTTPMiddleware):
             except Exception as e:
                 logger.warning("auth_refresh_failed", error=str(e))
                 _session_evict(token)
+
+        # Local dev only: act as DEV_AUTO_LOGIN_EMAIL without the OAuth round
+        # trip (see _dev_auto_user). A disabled account is never auto-signed in.
+        if not request.state.user and not no_auth:
+            dev_user = _dev_auto_user()
+            if dev_user is not None and not is_disabled(dev_user):
+                request.state.user = dev_user
 
         # ---- Data access: lazily-authenticated superuser client (18-A(b)) ----
         request.state.pb = LazyDataPb(get_data_pb)
