@@ -46,7 +46,7 @@ export PB_ADMIN_EMAIL=… PB_ADMIN_PASSWORD=…   # or put them in .env
 make bootstrap        # python -m app.scripts.bootstrap_pb
 ```
 
-Bootstrap does, in order: import/patch all 39 collections (`delete_missing=False`),
+Bootstrap does, in order: import/patch all 41 collections (`delete_missing=False`),
 union any new select values into live collections (`ensure_select_values`),
 reconcile relation options such as `cascadeDelete` (`ensure_relation_options`),
 backfill the dedicated integration `model` column, add `role`/`displayName` to

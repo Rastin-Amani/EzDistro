@@ -35,10 +35,11 @@ Requires:              PocketBase ≥ 0.23
 
 ## 2. Collections overview
 
-39 base collections (+ built-in `users`, extended with `role` / `displayName`).
+41 base collections (+ built-in `users`, extended with `role` / `displayName`).
 The first 20 are the core platform, the middle 13 are the SEO research engine
-(§3.22–§3.34, [SEO_RESEARCH.md](SEO_RESEARCH.md)), and the last 6 are billing
-and payments (§3.35–§3.40, [BILLING.md](BILLING.md)).
+(§3.22–§3.34, [SEO_RESEARCH.md](SEO_RESEARCH.md)), the last 6 are billing
+and payments (§3.35–§3.40, [BILLING.md](BILLING.md)), plus 2 distribution
+collections (`distribution_campaigns`, `distribution_opportunities`).
 
 > **Schema drift — always re-run `make bootstrap` after changing `COLLECTIONS`.**
 > `import_collections` adds new *fields* to existing collections, but PocketBase
@@ -96,6 +97,8 @@ and payments (§3.35–§3.40, [BILLING.md](BILLING.md)).
 | `billing_payment_events` | Verified provider webhook notifications | unique `eventKey` |
 | `billing_usage` | One row per metered managed-AI generation | unique `operationKey` |
 | `credit_transactions` | **Append-only** managed-AI credit ledger | unique `idempotencyKey` |
+| `distribution_campaigns` | One source piece + stated goal for external distribution | — |
+| `distribution_opportunities` | One destination + writing package per campaign | unique `(project, fingerprint)` |
 
 ### Entity relationships
 

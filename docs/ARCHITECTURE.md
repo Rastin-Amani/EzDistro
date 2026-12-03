@@ -103,7 +103,7 @@ app/
                      article_validation, keywords, images, seo_enforce, geo,
                      gutenberg, product_profile, publishing_category
   schemas/           Pydantic models for LLM outputs & retrieval results
-  repositories/      The ONLY code that talks to PocketBase (39 collections)
+  repositories/      The ONLY code that talks to PocketBase (41 collections)
   providers/         External adapters behind protocols + table-driven registry
                      (llm, embedding, reranker, vector_store, publisher, image,
                      serp, google_ads, keyword_source, payments)
@@ -316,7 +316,7 @@ Append-only `job_events` rows (never updated) form the audit trail shown in the 
 
 ### 5.8 Registered job types
 
-Eighteen types, listed in `JOB_TYPES` (`app/jobs/handlers.py`) — which the worker
+Twenty-two types, listed in `JOB_TYPES` (`app/jobs/handlers.py`) — which the worker
 and `app/api/jobs.py` derive from — and self-registered via `@register_job(...)`
 (imports triggered by `ensure_registered()`):
 
@@ -341,6 +341,9 @@ and `app/api/jobs.py` derive from — and self-registered via `@register_job(...
 | `wordpress_sync` | Mirror WordPress posts into `articles` (research engine; §6.8) |
 | `research_run` | The research pipeline (§6.7) |
 | `analyze_landing_page` | Fetch the project's landing page and store a factual product profile (§6.10) |
+| `find_distribution_opportunities` | Match one source piece against the code platform catalog (optional SERP evidence; provisional without it) |
+| `generate_distribution_draft` | Write one destination-specific contribution with a deliberate link decision |
+| `distribution_sync` | On publish/update: resolve pending links, flag stale drafts, optionally start a campaign |
 
 Adding a type = implement a handler decorated with `@register_job(...)` and add it to
 `JOB_TYPES` (the worker and jobs API read that single list).
