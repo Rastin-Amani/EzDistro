@@ -1,0 +1,448 @@
+"""Distribution domain: a maintained platform catalog + pure draft helpers.
+
+A *distribution campaign* answers "what should I publish elsewhere, for whom,
+and why is this link useful here?" — it is not a collection of generated posts.
+The AI may only choose among the platforms below; the catalog carries the
+honest constraints (link policy, submission requirements, account needs) so a
+recommendation cannot pretend a community allows self-promotion when it does
+not.
+
+Facts first: the catalog is editorial research shipped in code, not a live
+claim about any community. Anything that depends on current discussions or
+current rules is marked provisional until a configured research source (SERP)
+backs it up. Nothing here invents first-hand experience, statistics or URLs.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from dataclasses import dataclass
+from typing import Any
+from urllib.parse import urlparse
+
+LINK_PLACEHOLDER = "[[LINK]]"
+
+BENEFITS = (
+    "search_visibility",
+    "referral_traffic",
+    "audience_building",
+    "editorial_link",
+)
+FITS = ("strong", "possible", "needs_research")
+STATUSES = ("suggested", "preparing", "ready", "published", "dismissed")
+DEPENDENCIES = ("none", "waiting_for_source", "needs_evidence", "needs_account")
+
+BENEFIT_LABELS = {
+    "search_visibility": "Search visibility",
+    "referral_traffic": "Referral traffic",
+    "audience_building": "Audience building",
+    "editorial_link": "Editorial link opportunity",
+}
+FIT_LABELS = {
+    "strong": "Strong fit",
+    "possible": "Possible fit",
+    "needs_research": "Needs research",
+}
+
+
+@dataclass(frozen=True)
+class Platform:
+    key: str
+    name: str
+    url: str
+    description: str
+    formats: tuple[str, ...]
+    tags: tuple[str, ...]
+    benefits: tuple[str, ...]
+    link_policy: str
+    requirements: str
+    guidance_url: str = ""
+    needs_specific_destination: bool = False
+    requires_account: bool = True
+    notes: str = ""
+
+    def as_candidate(self) -> dict[str, Any]:
+        return {
+            "key": self.key,
+            "name": self.name,
+            "url": self.url,
+            "description": self.description,
+            "formats": list(self.formats),
+            "benefits": list(self.benefits),
+            "link_policy": self.link_policy,
+            "requirements": self.requirements,
+            "guidance_url": self.guidance_url,
+            "needs_specific_destination": self.needs_specific_destination,
+            "requires_account": self.requires_account,
+            "notes": self.notes,
+        }
+
+
+# A small catalog, on purpose. Every entry states where a link is acceptable
+# and what the destination expects; host authority is never a reason to post.
+PLATFORMS: tuple[Platform, ...] = (
+    Platform(
+        key="linkedin",
+        name="LinkedIn",
+        url="https://www.linkedin.com/",
+        description="Professional network for practical analysis and industry perspective.",
+        formats=("Short professional post", "LinkedIn article"),
+        tags=("professional", "research", "founder"),
+        benefits=("audience_building", "referral_traffic"),
+        link_policy=(
+            "External links are allowed in posts and articles, but a post that is only "
+            "a link is usually treated as low value. Put the useful point in the post."
+        ),
+        requirements=(
+            "A personal or company account. Original commentary performs better than a "
+            "reposted article; do not claim first-hand results you cannot support."
+        ),
+        guidance_url="https://www.linkedin.com/help/linkedin/answer/a548457",
+        notes="Professional tone; the reader expects a point of view, not a summary.",
+    ),
+    Platform(
+        key="devto",
+        name="DEV Community",
+        url="https://dev.to/",
+        description="Developer publication for technical walkthroughs with real examples.",
+        formats=("Technical tutorial", "Implementation write-up"),
+        tags=("technical",),
+        benefits=("referral_traffic", "search_visibility", "audience_building"),
+        link_policy=(
+            "Links are allowed, including to your own project, but the article must stand "
+            "on its own. Pure promotion or link-only posts are removed."
+        ),
+        requirements=(
+            "An account. Use the canonical URL setting when the same article is published "
+            "on your own site so the two versions do not compete."
+        ),
+        guidance_url="https://dev.to/help",
+        notes="Show code, setup and failure modes. Do not invent benchmark numbers.",
+    ),
+    Platform(
+        key="hashnode",
+        name="Hashnode",
+        url="https://hashnode.com/",
+        description="Developer blogging community that supports canonical URLs.",
+        formats=("Technical article", "Tutorial"),
+        tags=("technical",),
+        benefits=("referral_traffic", "search_visibility"),
+        link_policy=(
+            "Links are allowed in the body. Set the canonical URL to the original article "
+            "when republishing."
+        ),
+        requirements="An account and a blog. Technical depth is expected.",
+        guidance_url="https://hashnode.com/",
+    ),
+    Platform(
+        key="medium",
+        name="Medium",
+        url="https://medium.com/",
+        description="Broad publication for explanatory or opinion-led articles.",
+        formats=("Self-contained article", "Response to a publication"),
+        tags=("professional", "research", "explainer"),
+        benefits=("audience_building", "search_visibility"),
+        link_policy=(
+            "Links are allowed. Republishing the same article without a canonical URL can "
+            "create duplicate content; prefer a distinct angle or set the canonical."
+        ),
+        requirements="An account. Publications may have their own submission rules.",
+        guidance_url="https://help.medium.com/hc/en-us/articles/360018834594",
+        notes="A distinct angle is required; a shortened copy of the original adds little.",
+    ),
+    Platform(
+        key="reddit",
+        name="Reddit",
+        url="https://www.reddit.com/",
+        description=(
+            "A specific community and discussion — never 'Reddit' in general. Rules differ "
+            "per subreddit and often forbid self-promotion."
+        ),
+        formats=("Answer to an existing discussion", "Community post where rules allow"),
+        tags=("technical", "professional", "research", "founder", "explainer"),
+        benefits=("referral_traffic", "audience_building"),
+        link_policy=(
+            "Read the target subreddit's current rules before posting. Many communities "
+            "remove self-promotion or require a minimum account age and karma. When links "
+            "are not allowed, answer fully without one."
+        ),
+        requirements=(
+            "A specific subreddit and an existing discussion, plus an account that meets "
+            "that community's age/karma rules. Name the community, not just the platform."
+        ),
+        guidance_url="https://www.reddit.com/wiki/reddiquette/",
+        needs_specific_destination=True,
+        notes="The recommendation must name the subreddit and the thread's relevance.",
+    ),
+    Platform(
+        key="hackernews",
+        name="Hacker News",
+        url="https://news.ycombinator.com/",
+        description="Technical and entrepreneurial discussion with strict self-promotion norms.",
+        formats=("Show HN", "Comment in a relevant discussion"),
+        tags=("technical", "founder", "research"),
+        benefits=("referral_traffic", "audience_building"),
+        link_policy=(
+            "Submitting your own work is allowed but must be disclosed in context. Link "
+            "drops and marketing copy are rejected by the community."
+        ),
+        requirements=(
+            "An account. Show HN needs something people can try or inspect; comments should "
+            "add technical substance."
+        ),
+        guidance_url="https://news.ycombinator.com/newsguidelines.html",
+        notes="Only useful when there is a real tool, data or engineering finding to show.",
+    ),
+    Platform(
+        key="indiehackers",
+        name="Indie Hackers",
+        url="https://www.indiehackers.com/",
+        description="Founder community for honest build and business lessons.",
+        formats=("Founder discussion", "Milestone or lesson post"),
+        tags=("founder", "professional"),
+        benefits=("audience_building", "referral_traffic"),
+        link_policy=(
+            "Links are allowed when they support the story. Promotional posts without a "
+            "real lesson are ignored or removed."
+        ),
+        requirements=(
+            "An account. First-person claims must be true and specific; never invent "
+            "revenue, customer counts or growth."
+        ),
+        guidance_url="https://www.indiehackers.com/",
+        notes="The source material must contain a real lesson, not a generic how-to.",
+    ),
+    Platform(
+        key="quora",
+        name="Quora",
+        url="https://www.quora.com/",
+        description="Answer an existing question where the source genuinely helps.",
+        formats=("Answer to an existing question",),
+        tags=("explainer", "professional", "consumer"),
+        benefits=("referral_traffic", "audience_building"),
+        link_policy=(
+            "Link only when it adds detail, evidence or a template the answer cannot carry. "
+            "Answers that exist to host a link are downvoted or collapsed."
+        ),
+        requirements=(
+            "A specific existing question and an account. Quote enough of the answer to be "
+            "useful without the link."
+        ),
+        guidance_url="https://www.quora.com/",
+        needs_specific_destination=True,
+    ),
+    Platform(
+        key="stackoverflow",
+        name="Stack Overflow",
+        url="https://stackoverflow.com/",
+        description="Answer a specific programming question with a minimal, correct solution.",
+        formats=("Answer to an existing question",),
+        tags=("technical",),
+        benefits=("referral_traffic", "audience_building"),
+        link_policy=(
+            "Links are tolerated only as supporting references. An answer whose substance "
+            "is a link to your site is removed as spam."
+        ),
+        requirements=(
+            "A specific on-topic question and an account. The answer must solve the problem "
+            "in the answer itself, with code where appropriate."
+        ),
+        guidance_url="https://stackoverflow.com/help/promotion",
+        needs_specific_destination=True,
+    ),
+    Platform(
+        key="editorial",
+        name="Relevant industry publication",
+        url="",
+        description=(
+            "An editorial pitch to a publication that covers this subject — a contributed "
+            "article or a pointer to original findings."
+        ),
+        formats=("Editorial pitch", "Contributed article"),
+        tags=("professional", "research", "technical", "explainer"),
+        benefits=("editorial_link", "audience_building"),
+        link_policy=(
+            "Editors decide whether a link is included; never promise or assume one. The "
+            "pitch must offer original material, not a rewritten post."
+        ),
+        requirements=(
+            "Identify a real publication and its pitch guidelines. A byline and an original "
+            "angle are normally required."
+        ),
+        guidance_url="",
+        needs_specific_destination=True,
+    ),
+)
+
+PLATFORM_BY_KEY: dict[str, Platform] = {platform.key: platform for platform in PLATFORMS}
+
+# Source → platform affinity. Deterministic, so the same article gets the same
+# candidate set even when the LLM is unavailable.
+_TAG_PLATFORMS: dict[str, tuple[str, ...]] = {
+    "technical": ("devto", "hashnode", "stackoverflow", "hackernews", "reddit"),
+    "professional": ("linkedin", "medium", "reddit", "editorial", "indiehackers"),
+    "research": ("editorial", "linkedin", "medium", "reddit", "hackernews"),
+    "founder": ("indiehackers", "hackernews", "reddit", "linkedin"),
+    "explainer": ("medium", "quora", "reddit", "linkedin", "editorial"),
+    "consumer": ("quora", "medium", "reddit"),
+}
+
+_TAG_PATTERNS: dict[str, re.Pattern[str]] = {
+    "technical": re.compile(
+        r"\b(api|code|coding|developer|development|tutorial|how[- ]to|implement|implementation|"
+        r"python|javascript|typescript|react|django|fastapi|sql|docker|kubernetes|wordpress|"
+        r"automation|seo|engineering|architecture|debug|deploy|database)\b",
+        re.IGNORECASE,
+    ),
+    "professional": re.compile(
+        r"\b(b2b|business|strategy|marketing|sales|saas|product|management|leadership|"
+        r"growth|pricing|crm|customer|client|agency|team|workflow)\b",
+        re.IGNORECASE,
+    ),
+    "research": re.compile(
+        r"\b(research|study|survey|data|analysis|report|benchmark|statistics|findings)\b",
+        re.IGNORECASE,
+    ),
+    "founder": re.compile(
+        r"\b(founder|startup|indie|bootstrapp|solopreneur|launch|revenue|milestone)\b",
+        re.IGNORECASE,
+    ),
+    "explainer": re.compile(
+        r"\b(guide|explain|why|what is|introduction|overview|opinion|compare|comparison)\b",
+        re.IGNORECASE,
+    ),
+}
+
+
+def detect_source_tags(*, title: str = "", keyword: str = "", content: str = "") -> list[str]:
+    """Tags that describe the source material. Order is stable."""
+    text = f"{title}\n{keyword}\n{content[:4000]}"
+    tags = [tag for tag, pattern in _TAG_PATTERNS.items() if pattern.search(text)]
+    return tags or ["explainer"]
+
+
+def candidates_for_source(
+    *, title: str = "", keyword: str = "", content: str = "", limit: int = 9
+) -> list[dict[str, Any]]:
+    """Ordered catalog candidates for a piece of content.
+
+    Never invents a subreddit, question or publication: entries that need a
+    specific destination are returned as a platform to research, not a made-up
+    thread. The LLM chooses from this list; it cannot add a platform.
+    """
+    tags = detect_source_tags(title=title, keyword=keyword, content=content)
+    ranked: list[str] = []
+    for tag in tags:
+        for key in _TAG_PLATFORMS.get(tag, ()):
+            if key not in ranked:
+                ranked.append(key)
+    for entry in PLATFORMS:
+        if entry.key not in ranked and any(tag in tags for tag in entry.tags):
+            ranked.append(entry.key)
+    # Always offer an editorial pitch as an option: it is the truthful route for
+    # original material that no open community accepts.
+    if "editorial" not in ranked:
+        ranked.append("editorial")
+    out: list[dict[str, Any]] = []
+    for key in ranked[:limit]:
+        candidate = PLATFORM_BY_KEY.get(key)
+        if candidate:
+            out.append(candidate.as_candidate())
+    return out
+
+
+def normalize_url(value: Any) -> str:
+    """Return a safe http(s) URL or ''. Never accepts javascript:/data: URLs."""
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    parsed = urlparse(text)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        return ""
+    return text
+
+
+def destination_key(*, platform_key: str, destination_name: str, destination_url: str) -> str:
+    """Stable identity for dedupe: platform + named destination (or host)."""
+    name = " ".join(str(destination_name or "").strip().lower().split())
+    if not name:
+        host = urlparse(normalize_url(destination_url)).netloc.lower()
+        name = host.removeprefix("www.")
+    return f"{platform_key}:{name or 'default'}"
+
+
+def fingerprint(
+    *,
+    project: str,
+    source_article: str = "",
+    source_topic: str = "",
+    platform_key: str,
+    destination_name: str = "",
+    destination_url: str = "",
+) -> str:
+    source = source_article or source_topic or "project"
+    key = destination_key(
+        platform_key=platform_key,
+        destination_name=destination_name,
+        destination_url=destination_url,
+    )
+    raw = f"{project}|{source}|{key}"
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()  # noqa: S324 - dedupe key, not security
+
+
+def render_draft_text(body: str, link: dict[str, Any] | None) -> str:
+    """Substitute the link token for display/copy.
+
+    An unresolved link renders as plain anchor text (the planned fallback), so
+    a future URL is never written into publish-ready copy. A resolved link
+    renders as a Markdown link at the exact place the writer chose.
+    """
+    text = str(body or "")
+    link = link or {}
+    anchor = str(link.get("anchor") or "").strip()
+    url = normalize_url(link.get("url") or "")
+    replacement = f"[{anchor}]({url})" if link.get("include") and url and anchor else anchor
+    if LINK_PLACEHOLDER in text:
+        text = text.replace(LINK_PLACEHOLDER, replacement)
+    return text.strip()
+
+
+def link_snippet(link: dict[str, Any] | None) -> str:
+    """A copyable Markdown link, or '' when no link belongs in the contribution."""
+    link = link or {}
+    if not link.get("include"):
+        return ""
+    anchor = str(link.get("anchor") or "").strip()
+    url = normalize_url(link.get("url") or "")
+    if not anchor:
+        return ""
+    return f"[{anchor}]({url})" if url else anchor
+
+
+def platform_for(key: str) -> Platform | None:
+    return PLATFORM_BY_KEY.get(str(key or "").strip())
+
+
+def source_summary(
+    *,
+    title: str,
+    keyword: str,
+    content: str,
+    url: str,
+    published: bool,
+    max_chars: int = 7000,
+) -> dict[str, Any]:
+    """Compact, honest source material for a prompt (no HTML tags)."""
+    from app.domain.chunker import strip_html
+
+    plain = strip_html(content or "")
+    plain = re.sub(r"\s+", " ", plain).strip()
+    return {
+        "title": title or "",
+        "keyword": keyword or "",
+        "url": url or "",
+        "published": bool(published),
+        "summary": plain[:max_chars],
+        "truncated": len(plain) > max_chars,
+    }
