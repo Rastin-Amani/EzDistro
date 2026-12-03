@@ -12,6 +12,7 @@
     </button>
     <ul id="article-actions" popover class="dropdown dropdown-end menu w-56 rounded-box border border-base-300 bg-base-100 p-1.5 [&_a:hover]:bg-base-200 [&_button:hover]:bg-base-200 [&_label:hover]:bg-base-200">
         <li><a href="/projects/{{ project.id }}/articles/{{ article.id }}/workspace">{{ ('Open writing workspace') }}</a></li>
+        <li><button type="button" hx-post="/projects/{{ project.id }}/distribution/start" hx-vals='{"source_type": "article", "article_id": "{{ article.id }}"}' hx-swap="none" hx-disabled-elt="this">{{ ('Distribute this article') }}</button></li>
         {% if article.wordpressUrl %}<li><a href="{{ article.wordpressUrl }}" target="_blank" rel="noopener">{{ ('View on WordPress') }}</a></li>{% endif %}
         {% if article.wordpressUrl %}
         <li><button type="button"

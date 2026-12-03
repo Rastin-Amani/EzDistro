@@ -12,6 +12,7 @@ from app.api import (
     auth,
     billing,
     dashboard,
+    distribution,
     images,
     indexing,
     jobs,
@@ -86,6 +87,7 @@ app.include_router(dashboard.router)
 app.include_router(projects.router)
 app.include_router(articles.router)
 app.include_router(research.router)
+app.include_router(distribution.router)
 app.include_router(workspace.router)
 app.include_router(images.router)
 app.include_router(indexing.router)

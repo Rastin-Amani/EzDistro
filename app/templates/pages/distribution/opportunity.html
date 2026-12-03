@@ -1,0 +1,275 @@
+{% extends "layouts/platform.html" %}
+{% import 'macros/forms.html' as f %}
+{% block dashboard_content %}
+
+{% set o = opportunity %}
+{% set link = o.link or {} %}
+{% set evidence = o.evidence or [] %}
+{% set claims = o.claims or [] %}
+{% set history = o.draftHistory or [] %}
+{% set base_url = '/projects/' ~ project.id ~ '/distribution/' ~ campaign.id ~ '/opportunities/' ~ o.id %}
+
+<div class="w-full space-y-4">
+
+  <div class="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 motion-safe:animate-rise">
+    <div class="min-w-0">
+      <a class="inline-flex items-center gap-1 text-xs font-medium text-base-content/60 hover:text-primary" href="/projects/{{ project.id }}/distribution/{{ campaign.id }}">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-3.5 ltr:rotate-180"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+        {{ campaign.title }}
+      </a>
+      <div class="mt-1.5 flex flex-wrap items-center gap-3">
+        <h1 class="max-w-3xl text-[clamp(1.5rem,1.15rem+1.2vw,2.2rem)] font-extrabold leading-[1.06] tracking-[-0.035em] text-base-content">{{ o.draftHeadline or o.headline or o.destinationName or o.platform }}</h1>
+        <span class="badge {{ o.status|status_badge }}">{{ o.status|status_label }}</span>
+        <span class="badge {{ o.fit|status_badge }}">{{ o.fit|status_label }}</span>
+      </div>
+      <p class="mt-2 text-sm text-base-content/65">{{ o.platform }}{% if o.destinationName and o.destinationName != o.platform %} · {{ o.destinationName }}{% endif %}{% if o.format %} · {{ o.format }}{% endif %}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a class="btn btn-sm btn-ghost" href="{{ base_url }}">Refresh</a>
+      {% if o.destinationUrl %}
+      <a class="btn btn-sm btn-ghost" href="{{ o.destinationUrl }}" target="_blank" rel="noopener">Open destination</a>
+      {% endif %}
+      {% if o.draftBody %}
+      <a class="btn btn-sm btn-ghost" href="{{ base_url }}/export" download>Export Markdown</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if o.sourceStale %}
+  <div class="alert alert-soft alert-warning text-sm">
+    <span>The source article changed after this draft was written. Re-read it before publishing, then regenerate or edit the draft.</span>
+  </div>
+  {% endif %}
+
+  {% if o.provisional %}
+  <div class="alert alert-soft alert-warning text-sm">
+    <span>Provisional recommendation: no live research source confirmed this destination or its current rules. Verify the community, the discussion and its link policy before posting.</span>
+  </div>
+  {% endif %}
+
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+
+    {# ── The contribution ────────────────────────────────────────────── #}
+    <div class="flex min-w-0 flex-col gap-4">
+      <section class="card min-w-0 border border-base-300 bg-base-100">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-5 py-3.5">
+          <h2 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Contribution</h2>
+          <div class="flex items-center gap-1.5">
+            {% if o.draftVersion %}<span class="badge badge-soft badge-neutral badge-xs">v{{ o.draftVersion }}{% if o.draftEdited %} · edited{% endif %}</span>{% endif %}
+            {% if o.draftBody %}
+            <button class="btn btn-ghost btn-xs"
+                    onclick='navigator.clipboard.writeText({{ rendered_draft | tojson }}); this.classList.add("text-success"); setTimeout(() => this.classList.remove("text-success"), 1500)'>
+              Copy text
+            </button>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if o.draftBody %}
+        <form class="card-body gap-3 p-5" hx-post="{{ base_url }}/save" hx-swap="none">
+          <label class="form-control">
+            <span class="mb-1 block font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Headline</span>
+            <input class="input input-sm w-full" name="headline" value="{{ o.draftHeadline or '' }}" maxlength="500" />
+          </label>
+          <label class="form-control">
+            <span class="mb-1 block font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Text to publish</span>
+            <textarea class="textarea w-full font-mono text-xs leading-relaxed" name="body" rows="18" dir="auto">{{ o.draftBody }}</textarea>
+          </label>
+          <p class="text-xs leading-relaxed text-base-content/60">
+            <b>[[LINK]]</b> marks where the link belongs. It is replaced with the live URL (or just the anchor text while the source is unpublished) in the preview, the copy button and the export.
+          </p>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs text-base-content/60">Generated {{ o.draftGeneratedAt|loc_dt }}</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button class="btn btn-sm btn-primary" type="submit" hx-disabled-elt="this">Save draft</button>
+              <button class="btn btn-sm btn-ghost" type="button"
+                      hx-post="{{ base_url }}/generate" hx-vals='{"regenerate": "1"}' hx-swap="none"
+                      hx-confirm="Regenerate from the source? The current version is kept in history.">Regenerate</button>
+            </div>
+          </div>
+        </form>
+        {% else %}
+        <div class="p-5">
+          {{ f.empty('No draft yet', hint='Generate a contribution written for this destination, then edit it before publishing by hand.',
+              action='<button class="btn btn-sm btn-primary" hx-post="' ~ base_url ~ '/generate" hx-swap="none"><span class="loading loading-spinner loading-xs htmx-indicator"></span>Generate the draft</button>', compact=false) }}
+        </div>
+        {% endif %}
+      </section>
+
+      {% if o.draftBody %}
+      <section class="card min-w-0 border border-base-300 bg-base-100">
+        <div class="border-b border-base-300 px-5 py-3.5">
+          <h2 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Preview (what you paste)</h2>
+        </div>
+        <div class="p-5">
+          <pre class="max-h-[32rem] overflow-auto whitespace-pre-wrap text-sm leading-relaxed" dir="auto">{{ rendered_draft }}</pre>
+        </div>
+      </section>
+      {% endif %}
+
+      {% if history %}
+      <details class="card group min-w-0 border border-base-300 bg-base-100">
+        <summary class="flex cursor-pointer select-none items-center gap-2 px-5 py-3.5">
+          <h2 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Earlier versions ({{ history|length }})</h2>
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="ms-auto size-4 shrink-0 text-base-content/60 transition-transform group-open:rotate-180"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+        </summary>
+        <ul class="divide-y divide-base-300 border-t border-base-300">
+          {% for h in history|reverse %}
+          <li class="px-5 py-3">
+            <p class="text-xs font-medium">v{{ h.version }}{% if h.edited %} · edited{% endif %} <span class="text-base-content/60">· {{ h.savedAt|loc_dt }}</span></p>
+            <p class="mt-1 text-xs text-base-content/65">{{ h.headline or '(no headline)' }}</p>
+            <details class="mt-1">
+              <summary class="cursor-pointer text-xs text-primary">Show text</summary>
+              <pre class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap text-xs leading-relaxed">{{ h.body }}</pre>
+            </details>
+          </li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+    </div>
+
+    {# ── Decision panel ─────────────────────────────────────────────── #}
+    <aside class="flex min-w-0 flex-col gap-4">
+      <section class="card min-w-0 border border-base-300 bg-base-100">
+        <div class="border-b border-base-300 px-5 py-3.5">
+          <h2 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Why this destination</h2>
+        </div>
+        <div class="card-body gap-3 p-5 text-sm">
+          {% if o.audience %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Audience</p><p class="mt-0.5 leading-relaxed">{{ o.audience }}</p></div>{% endif %}
+          {% if o.opening %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Opening</p><p class="mt-0.5 whitespace-pre-wrap leading-relaxed">{{ o.opening }}</p></div>{% endif %}
+          {% if o.benefit %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Expected benefit</p><p class="mt-0.5 leading-relaxed">{{ benefit_labels.get(o.benefit, o.benefit) }}</p></div>{% endif %}
+          {% if o.whyFit %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Fit</p><p class="mt-0.5 leading-relaxed">{{ o.whyFit }}</p></div>{% endif %}
+          {% if o.requirements %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Requirements</p><p class="mt-0.5 leading-relaxed">{{ o.requirements }}</p></div>{% endif %}
+          {% if o.linkPolicy %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Link policy</p><p class="mt-0.5 leading-relaxed">{{ o.linkPolicy }}</p></div>{% endif %}
+          {% if o.nextAction %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Next step</p><p class="mt-0.5 leading-relaxed">{{ o.nextAction }}</p></div>{% endif %}
+          <div>
+            <p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Link</p>
+            {% if not link.include %}
+            <p class="mt-0.5 leading-relaxed">No link. Publish the contribution on its own.</p>
+            {% elif link.url %}
+            <p class="mt-0.5 leading-relaxed">Anchor: <b>{{ link.anchor or 'the full guide' }}</b></p>
+            <a class="mt-1 inline-flex break-all text-xs text-primary hover:underline" href="{{ link.url }}" target="_blank" rel="noopener">{{ link.url }}</a>
+            {% else %}
+            <p class="mt-0.5 leading-relaxed">Anchor: <b>{{ link.anchor or 'the full guide' }}</b></p>
+            <p class="mt-1 text-xs text-warning">URL pending — the source is not published yet. The placeholder becomes a plain anchor until a real URL exists.</p>
+            {% endif %}
+            {% if link.placement %}<p class="mt-1 text-xs text-base-content/65">Placed: {{ link.placement }}</p>{% endif %}
+            {% if link.reason %}<p class="mt-1 text-xs text-base-content/65">{{ link.reason }}</p>{% endif %}
+            {% if link.fallback %}<p class="mt-1 text-xs text-base-content/60">If not allowed: {{ link.fallback }}</p>{% endif %}
+          </div>
+        </div>
+      </section>
+
+      <section class="card min-w-0 border border-base-300 bg-base-100">
+        <div class="border-b border-base-300 px-5 py-3.5">
+          <h2 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Workflow</h2>
+        </div>
+        <div class="card-body gap-3 p-5">
+          <div class="flex flex-wrap items-center gap-2">
+            {% if o.status != 'ready' and o.status != 'published' %}
+            <button class="btn btn-sm btn-primary" hx-post="{{ base_url }}/ready" hx-swap="none" hx-disabled-elt="this">Mark ready to publish</button>
+            {% endif %}
+            {% if o.draftBody %}
+            <a class="btn btn-sm btn-ghost" href="{{ base_url }}/export" download>Download</a>
+            {% endif %}
+          </div>
+
+          <label class="form-control">
+            <span class="mb-1 block font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Waiting on</span>
+            <select class="select select-sm w-full" name="dependency"
+                    hx-post="{{ base_url }}/dependency" hx-trigger="change" hx-swap="none" hx-include="this">
+              {% for d in dependencies %}
+              <option value="{{ d }}" {{ 'selected' if o.dependency == d }}>{{ d|status_label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+
+          <form class="flex items-end gap-2" hx-post="{{ base_url }}/due" hx-swap="none">
+            <label class="form-control min-w-0 flex-1">
+              <span class="mb-1 block font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Due date</span>
+              <input class="input input-sm w-full" type="date" name="due_date" value="{{ o.dueDate[:10] if o.dueDate else '' }}" />
+            </label>
+            <button class="btn btn-sm btn-ghost" type="submit">Set</button>
+          </form>
+
+          <form class="flex flex-col gap-2 border-t border-base-300 pt-3" hx-post="{{ base_url }}/publish" hx-swap="none">
+            <p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Record publication</p>
+            <input class="input input-sm w-full" type="url" name="url" placeholder="https://where-you-published.it/…" required />
+            <div class="grid grid-cols-2 gap-2">
+              <input class="input input-sm w-full" type="date" name="published_at" aria-label="Publication date" />
+              <input class="input input-sm w-full" type="text" name="notes" placeholder="Notes (optional)" aria-label="Publication notes" />
+            </div>
+            <button class="btn btn-sm btn-primary" type="submit" hx-disabled-elt="this">I published it</button>
+          </form>
+
+          {% if o.status != 'dismissed' %}
+          <form class="border-t border-base-300 pt-3" hx-post="{{ base_url }}/dismiss" hx-swap="none"
+                hx-confirm="Dismiss this opportunity? Future runs will not suggest it again for this source.">
+            <input type="hidden" name="reason" value="" />
+            <button class="btn btn-sm btn-ghost text-error" type="submit">Dismiss</button>
+          </form>
+          {% endif %}
+        </div>
+      </section>
+
+      {% if evidence %}
+      <section class="card min-w-0 border border-base-300 bg-base-100">
+        <div class="border-b border-base-300 px-5 py-3.5">
+          <h2 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Evidence</h2>
+        </div>
+        <ul class="divide-y divide-base-300">
+          {% for e in evidence %}
+          <li class="px-5 py-2.5 text-xs">
+            {% if e.url %}<a class="font-medium text-primary hover:underline" href="{{ e.url }}" target="_blank" rel="noopener">{{ e.title or e.source }}</a>
+            {% else %}<span class="font-medium">{{ e.title or e.source }}</span>{% endif %}
+            {% if e.note %}<p class="mt-0.5 leading-relaxed text-base-content/65">{{ e.note }}</p>{% endif %}
+            {% if e.checkedAt %}<p class="mt-0.5 text-base-content/50">Checked {{ e.checkedAt|loc_date }}</p>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      {% if claims %}
+      <section class="card min-w-0 border border-base-300 bg-base-100">
+        <div class="border-b border-base-300 px-5 py-3.5">
+          <h2 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Check before publishing</h2>
+        </div>
+        <ul class="divide-y divide-base-300">
+          {% for claim in claims %}
+          <li class="px-5 py-2.5 text-xs">
+            <p class="leading-relaxed">{{ claim.claim }}</p>
+            {% if claim.needs %}<p class="mt-0.5 text-base-content/60">Needs: {{ claim.needs }}</p>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      {% if o.instructions %}
+      <details class="card group min-w-0 border border-base-300 bg-base-100">
+        <summary class="flex cursor-pointer select-none items-center gap-2 px-5 py-3.5">
+          <h2 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Publishing instructions</h2>
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="ms-auto size-4 shrink-0 text-base-content/60 transition-transform group-open:rotate-180"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+        </summary>
+        <div class="border-t border-base-300 p-5">
+          <pre class="whitespace-pre-wrap text-xs leading-relaxed">{{ o.instructions }}</pre>
+        </div>
+      </details>
+      {% endif %}
+
+      {% if o.publishedUrl %}
+      <section class="card min-w-0 border border-success/40 bg-success/5">
+        <div class="p-5 text-sm">
+          <p class="font-semibold text-success">Published</p>
+          <a class="mt-1 inline-flex break-all text-xs text-primary hover:underline" href="{{ o.publishedUrl }}" target="_blank" rel="noopener">{{ o.publishedUrl }}</a>
+          {% if o.publishedAt %}<p class="mt-1 text-xs text-base-content/60">{{ o.publishedAt|loc_dt }}</p>{% endif %}
+          {% if o.publicationNotes %}<p class="mt-1 text-xs text-base-content/65">{{ o.publicationNotes }}</p>{% endif %}
+        </div>
+      </section>
+      {% endif %}
+    </aside>
+  </div>
+</div>
+{% endblock %}

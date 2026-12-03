@@ -108,6 +108,7 @@ TABS = [
     # Writer-first: daily flow opens on Topics, setup lives behind Setup.
     "topics",
     "articles",
+    "distribution",
     "images",
     "publishing",
     "index_now",
@@ -606,6 +607,10 @@ def _tab_context(
             "image_plan_user": ("Image plan — user"),
             "output_validation": ("Output validation"),
             "content_refresh_system": ("Content refresh"),
+            "distribution_system": ("Distribution — system"),
+            "distribution_user": ("Distribution — user"),
+            "distribution_draft_system": ("Distribution draft — system"),
+            "distribution_draft_user": ("Distribution draft — user"),
             # legacy aliases (kept resolving: seo_rules → contract, validation → repair)
             "seo_rules": ("SEO rules (legacy)"),
             "validation": ("Article validation (legacy)"),
@@ -643,6 +648,23 @@ def _tab_context(
         context["q"] = q
     elif tab == "articles":
         context["articles"] = ArticleRepo(pb).list_for_project(project_id, per_page=50)
+    elif tab == "distribution":
+        from app.api.distribution import distribution_tab_context
+
+        try:
+            context.update(distribution_tab_context(pb, project_id, status=status))
+        except Exception:
+            # A read-only tab must never take the whole project page down.
+            context.update(
+                {
+                    "distribution_counts": {},
+                    "distribution_rows": [],
+                    "distribution_filter": "",
+                    "distribution_campaigns": [],
+                    "distribution_platforms": [],
+                    "distribution_settings": {"autoRecommendOnPublish": False},
+                }
+            )
     elif tab == "ai_models":
         from app.providers.registry import ProviderRegistry
         from app.repositories.app_settings import AppSettingsRepo
@@ -1517,6 +1539,10 @@ def save_prompts(
     image_plan_user: str = Form(""),
     output_validation: str = Form(""),
     content_refresh_system: str = Form(""),
+    distribution_system: str = Form(""),
+    distribution_user: str = Form(""),
+    distribution_draft_system: str = Form(""),
+    distribution_draft_user: str = Form(""),
     seo_rules: str = Form(""),
     validation: str = Form(""),
 ):
@@ -1544,6 +1570,10 @@ def save_prompts(
         "image_plan_user": image_plan_user,
         "output_validation": output_validation,
         "content_refresh_system": content_refresh_system,
+        "distribution_system": distribution_system,
+        "distribution_user": distribution_user,
+        "distribution_draft_system": distribution_draft_system,
+        "distribution_draft_user": distribution_draft_user,
         "seo_rules": seo_rules,
         "validation": validation,
     }

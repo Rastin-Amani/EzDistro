@@ -1,0 +1,137 @@
+{% import 'macros/forms.html' as f %}
+
+<div id="distribution-tab">
+
+    {{ f.section_head('Distribution', 'Find where your best content genuinely belongs, write the contribution that fits, and record what you published. Nothing is posted for you.',
+        actions='<form hx-post="/projects/' ~ project.id ~ '/distribution/start" hx-swap="none"><input type="hidden" name="source_type" value="project"><button type="submit" class="btn btn-primary btn-sm" hx-disabled-elt="this"><span class="loading loading-spinner loading-xs htmx-indicator"></span>Recommend what to promote next</button></form>') }}
+
+    {% set c = distribution_counts or {} %}
+
+    <div class="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {% for key in ['suggested', 'preparing', 'ready', 'published', 'dismissed'] %}
+        <a href="/projects/{{ project.id }}/tabs/distribution?status={{ key }}"
+           hx-get="/projects/{{ project.id }}/tabs/distribution?status={{ key }}"
+           hx-target="#tab-content" hx-swap="innerHTML"
+           class="rounded-box border px-3 py-2.5 transition-colors {{ 'border-primary bg-primary/5' if distribution_filter == key else 'border-base-300 bg-base-100 hover:bg-base-200/60' }}">
+            <span class="block font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">{{ key|status_label }}</span>
+            <span class="mt-0.5 block text-xl font-extrabold tabular-nums">{{ c.get(key, 0) }}</span>
+        </a>
+        {% endfor %}
+    </div>
+
+    {% if distribution_filter %}
+    <div class="mb-3">
+        <a href="/projects/{{ project.id }}/tabs/distribution" hx-get="/projects/{{ project.id }}/tabs/distribution" hx-target="#tab-content" hx-swap="innerHTML" class="btn btn-ghost btn-xs text-error">Clear filter</a>
+    </div>
+    {% endif %}
+
+    {# ── Opportunity queue ────────────────────────────────────────────── #}
+    <section class="card mb-4 min-w-0 border border-base-300 bg-base-100">
+        <div class="flex items-center justify-between gap-2 border-b border-base-300 px-5 py-3.5">
+            <h3 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Opportunities</h3>
+            <span class="text-xs tabular-nums text-base-content/60">{{ distribution_rows|length }}</span>
+        </div>
+        {% if distribution_rows %}
+        <div class="overflow-x-auto">
+            <table class="table table-sm">
+                <thead>
+                    <tr class="text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">
+                        <th>Destination</th>
+                        <th class="hidden md:table-cell">Source</th>
+                        <th>Fit</th>
+                        <th>Status</th>
+                        <th class="hidden lg:table-cell">Needs</th>
+                        <th><span class="sr-only">Open</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for o in distribution_rows %}
+                    <tr>
+                        <td class="max-w-64 text-xs">
+                            <a class="font-medium hover:text-primary" href="/projects/{{ project.id }}/distribution/{{ o.campaign }}/opportunities/{{ o.id }}">{{ o.headline or o.destinationName or o.platform }}</a>
+                            <span class="block text-base-content/60">{{ o.platform }}{% if o.destinationName and o.destinationName != o.platform %} · {{ o.destinationName }}{% endif %}</span>
+                        </td>
+                        <td class="hidden max-w-48 text-xs md:table-cell"><span class="line-clamp-2">{{ o.campaignTitle or '—' }}</span></td>
+                        <td><span class="badge badge-sm {{ o.fit|status_badge }}">{{ o.fit|status_label }}</span></td>
+                        <td><span class="badge badge-sm {{ o.status|status_badge }}">{{ o.status|status_label }}</span></td>
+                        <td class="hidden text-xs lg:table-cell">
+                            {% if o.dependency and o.dependency != 'none' %}
+                            <span class="badge badge-soft badge-warning badge-xs">{{ o.dependency|status_label }}</span>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a class="btn btn-ghost btn-xs" href="/projects/{{ project.id }}/distribution/{{ o.campaign }}/opportunities/{{ o.id }}">Open</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        {{ f.empty('Nothing in this queue yet', hint='Open a published article and choose “Distribute this article”, or start from the button above.', compact=true) }}
+        {% endif %}
+    </section>
+
+    {# ── Campaigns ────────────────────────────────────────────────────── #}
+    <section class="card mb-4 min-w-0 border border-base-300 bg-base-100">
+        <div class="flex items-center justify-between gap-2 border-b border-base-300 px-5 py-3.5">
+            <h3 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Campaigns</h3>
+            <span class="text-xs tabular-nums text-base-content/60">{{ distribution_campaigns|length }}</span>
+        </div>
+        {% if distribution_campaigns %}
+        <ul class="divide-y divide-base-300">
+            {% for campaign in distribution_campaigns %}
+            <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3">
+                <a class="min-w-0 flex-1 truncate text-sm font-medium hover:text-primary" href="/projects/{{ project.id }}/distribution/{{ campaign.id }}">{{ campaign.title }}</a>
+                <span class="badge badge-sm {{ campaign.status|status_badge }}">{{ campaign.status|status_label }}</span>
+                <span class="text-xs text-base-content/60">{{ campaign.lastRunAt|loc_dt }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        {{ f.empty('No campaigns yet', hint='A campaign is one source piece and the destinations worth writing for.', compact=true) }}
+        {% endif %}
+    </section>
+
+    {# ── Settings + catalog ───────────────────────────────────────────── #}
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section class="card min-w-0 border border-base-300 bg-base-100">
+            <div class="border-b border-base-300 px-5 py-3.5">
+                <h3 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Settings</h3>
+            </div>
+            <form class="card-body gap-3 p-5" hx-post="/projects/{{ project.id }}/distribution/settings" hx-swap="none">
+                <label class="flex cursor-pointer items-start gap-3 text-sm">
+                    <input type="checkbox" name="auto_recommend" value="1" class="checkbox checkbox-sm mt-0.5" {{ 'checked' if distribution_settings.get('autoRecommendOnPublish') }}>
+                    <span>
+                        <span class="font-medium">Recommend distribution when an article is published</span>
+                        <span class="mt-0.5 block text-xs text-base-content/60">Starts a campaign for the new live page. It still prepares only — you decide what to publish where.</span>
+                    </span>
+                </label>
+                <div class="flex justify-end">
+                    <button class="btn btn-sm btn-primary" type="submit" hx-disabled-elt="this">Save</button>
+                </div>
+            </form>
+        </section>
+
+        <details class="card group min-w-0 border border-base-300 bg-base-100">
+            <summary class="flex cursor-pointer select-none items-center gap-2 px-5 py-3.5">
+                <h3 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Platforms this workspace knows</h3>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="ms-auto size-4 shrink-0 text-base-content/60 transition-transform group-open:rotate-180"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+            </summary>
+            <div class="border-t border-base-300 p-5">
+                <ul class="flex flex-col gap-3 text-sm">
+                    {% for p in distribution_platforms %}
+                    <li>
+                        <p class="font-medium">{{ p.name }}{% if p.needs_specific_destination %} <span class="badge badge-soft badge-warning badge-xs">Needs a specific destination</span>{% endif %}</p>
+                        <p class="mt-0.5 text-xs leading-relaxed text-base-content/60">{{ p.description }}</p>
+                        <p class="mt-1 text-xs leading-relaxed text-base-content/65"><b>Links:</b> {{ p.link_policy }}</p>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </details>
+    </div>
+
+    {# Reload this tab when a distribution action asks for it. #}
+    <div class="hidden" hx-get="/projects/{{ project.id }}/tabs/distribution" hx-trigger="refreshDistribution from:body" hx-target="#tab-content" hx-swap="innerHTML"></div>
+</div>

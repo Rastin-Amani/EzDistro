@@ -217,6 +217,18 @@ STATUS_STYLES = {
     "refunded": "badge-soft badge-neutral",
     "expired": "badge-soft badge-neutral",
     "needs_review": "badge-soft badge-warning",
+    # distribution
+    "suggested": "badge-soft badge-info",
+    "preparing": "badge-soft badge-warning",
+    "dismissed": "badge-soft badge-neutral",
+    "active": "badge-soft badge-info",
+    "archived": "badge-soft badge-neutral",
+    "strong": "badge-soft badge-success",
+    "possible": "badge-soft badge-info",
+    "needs_research": "badge-soft badge-warning",
+    "waiting_for_source": "badge-soft badge-warning",
+    "needs_evidence": "badge-soft badge-warning",
+    "needs_account": "badge-soft badge-info",
 }
 
 
@@ -281,6 +293,18 @@ def status_label(status: str) -> str:
         "refunded": ("Refunded"),
         "expired": ("Expired"),
         "needs_review": ("Needs review"),
+        # distribution
+        "suggested": ("Suggested"),
+        "preparing": ("Preparing"),
+        "dismissed": ("Dismissed"),
+        "active": ("Active"),
+        "archived": ("Archived"),
+        "strong": ("Strong fit"),
+        "possible": ("Possible fit"),
+        "needs_research": ("Needs research"),
+        "waiting_for_source": ("Waiting for the source page"),
+        "needs_evidence": ("Needs current evidence"),
+        "needs_account": ("Needs an account"),
     }
     return labels.get(status, status)
 

@@ -88,6 +88,8 @@
                                 </button>
                                 <ul id="topic-menu-{{ t.id }}" popover class="dropdown dropdown-end menu w-44 rounded-box border border-base-300 bg-base-100 p-2 text-sm [&_a:hover]:bg-base-200 [&_button:hover]:bg-base-200 [&_label:hover]:bg-base-200">
                                     <li><a href="/topics/{{ t.id }}">{{ ('Open') }}</a></li>
+                                    <li><button hx-post="/projects/{{ project.id }}/distribution/start" hx-vals='{"source_type": "topic", "topic_id": "{{ t.id }}"}' hx-swap="none"
+                                        hx-disabled-elt="this">{{ ('Distribute') }}</button></li>
                                     <li><button class="text-error"
                                         hx-post="/projects/{{ project.id }}/topics/{{ t.id }}/delete" hx-swap="none"
                                         hx-confirm="{{ ('Delete this topic? This cannot be undone.') }}">{{ ('Delete') }}</button></li>
