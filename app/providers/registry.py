@@ -15,6 +15,7 @@ Also provides:
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 from collections.abc import Callable
@@ -820,6 +821,32 @@ class ProviderRegistry:
         from app.repositories.jobs import now_utc
 
         category = integration.get("category") or ""
+        if category == "parasite":
+            # Parasite accounts are table-driven functions, not provider
+            # classes: one adapter per platform API.
+            from app.providers import parasite as parasites
+            from app.services.secrets import SecretsService
+
+            cfg = dict(integration.get("configuration") or {})
+            try:
+                raw = SecretsService().decrypt(integration.get("secretsEnc") or "")
+                secrets = json.loads(raw) if raw else {}
+            except Exception:
+                secrets = {}
+            started = time.monotonic()
+            result = await parasites.check(
+                str(integration.get("provider") or ""), cfg, dict(secrets)
+            )
+            latency_ms = int((time.monotonic() - started) * 1000)
+            self._integrations.mark_health(
+                integration["id"], "healthy" if result.get("ok") else "unhealthy", now_utc()
+            )
+            return {
+                "ok": bool(result.get("ok")),
+                "latency_ms": latency_ms,
+                "message": str(result.get("message") or "")[:300],
+                "models": [],
+            }
         getters: dict[str, Callable[..., Any]] = {
             CATEGORY_LLM: self.get_llm_provider,
             CATEGORY_EMBEDDING: self.get_embedding_provider,
