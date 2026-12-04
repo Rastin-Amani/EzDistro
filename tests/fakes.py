@@ -376,4 +376,5 @@ def default_unique_fields() -> dict[str, list[str]]:
         "billing_usage": ["operationKey"],
         "credit_transactions": ["idempotencyKey"],
         "distribution_opportunities": [("project", "fingerprint")],
+        "parasite_pages": [("project", "fingerprint")],
     }
