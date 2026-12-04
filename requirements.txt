@@ -4,6 +4,11 @@
 # (500 on the whole site). Bump both together after `make check` passes.
 fastapi==0.142.2
 starlette==1.7.0
+# FastAPI's request telemetry calls opentelemetry._logs.get_logger(name,
+# version, provider). opentelemetry-api 1.46 changed that signature and made
+# its default logger provider look configured, so every request raised
+# TypeError. 1.45.0 is the version this app runs with.
+opentelemetry-api==1.45.0
 uvicorn[standard]>=0.30
 python-multipart
 Jinja2>=3.1.6

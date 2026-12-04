@@ -7,6 +7,16 @@ release builds on. Format is based on [Keep a Changelog](https://keepachangelog.
 > `APP_VERSION` in `app/config.py` tracks the release tag (env-overridable
 > app label).
 
+## [v1.33.3] — 2026-12-04
+
+### Fixed
+- **The real cause of the 500-on-every-request outage.** The image resolved
+  `opentelemetry-api` 1.46.0, which changed `_logs.get_logger()`'s signature
+  and made its default logger provider look configured. FastAPI 0.142.2's
+  automatic request telemetry calls it with three positional arguments, so
+  every request (even `/health`) raised `TypeError` and returned 500 while the
+  workers kept running. Pin `opentelemetry-api==1.45.0`.
+
 ## [v1.33.2] — 2026-12-04
 
 ### Fixed
