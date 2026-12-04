@@ -7,6 +7,40 @@ release builds on. Format is based on [Keep a Changelog](https://keepachangelog.
 > `APP_VERSION` in `app/config.py` tracks the release tag (env-overridable
 > app label).
 
+## [v1.34.0] — 2026-12-04
+
+### Added
+- **Parasite: scope-first off-site promotion.** A campaign now promotes a whole
+  website, product, service or section instead of one article. The agent observes
+  the site's real pages (sitemap, home links, WordPress, published articles) into
+  the new `parasite_pages` collection, ranks uncovered commercial/evaluation
+  pages first (never by word count), and plans one piece per page with a primary
+  plus supporting link plan.
+- **Autonomous plan → write → schedule → publish loop.** New jobs
+  `parasite_refresh_pages`, `parasite_plan`, `parasite_generate_draft` and
+  `parasite_publish`, plus a `parasite_tick` heartbeat in the schedule poll.
+  Automatic campaigns keep planning and writing on their cadence; any active
+  campaign publishes a due, explicitly scheduled piece.
+- **Publishing accounts and adapters.** `integrations` category `parasite` with
+  encrypted secrets; table-driven adapters for LinkedIn (OAuth), DEV Community,
+  Hashnode, X and Reddit. A format publishes only when the connected account's
+  documented API supports it; everything else stays a prepared manual draft.
+- **Ambiguity is never retried blindly.** A timeout after the request may have
+  been accepted sets `publishState="uncertain"` and waits for a human; a 401/403
+  marks the account unhealthy, disables it and sets the piece to `needs_account`.
+  Published ids and URLs are recorded as facts, never as ranking or conversion
+  claims.
+- **Parasite workspace UI** on the renamed Distribution tab: scope form, piece
+  queue with publish state and target page, coverage view, page map, connection
+  editor and per-piece publish/schedule/uncertain flows.
+
+### Changed
+- Distribution campaigns and opportunities carry scope, target-page, multi-link,
+  account, schedule and publish-state fields; legacy article/topic campaigns keep
+  working and stay manual.
+- New default prompts for Parasite planning (`parasite_plan_*`) and drafting
+  (`parasite_draft_*`).
+
 ## [v1.33.3] — 2026-12-04
 
 ### Fixed
