@@ -1032,6 +1032,7 @@ def record_publication(
         opportunity["id"],
         {
             "status": "published",
+            "publishState": "published",
             "publishedUrl": destination,
             "publicationNotes": (notes or "").strip()[:8000],
             "publishedAt": _publication_date(published_at),
@@ -1170,7 +1171,17 @@ def _register() -> None:
         opportunity = DistributionOpportunityRepo(ctx.pb).get(opportunity_id)
         if opportunity is None:
             raise PermanentError("distribution opportunity not found")
+        campaign = DistributionCampaignRepo(ctx.pb).get(str(opportunity.get("campaign") or ""))
         expected = payload.get("expectedVersion")
+        if campaign and campaign.get("scopeType"):
+            from app.services import parasite
+
+            return await parasite.generate_piece(
+                ctx,
+                opportunity=opportunity,
+                regenerate=bool(payload.get("regenerate")),
+                expected_version=int(expected) if expected is not None else None,
+            )
         return await generate_draft(
             ctx,
             opportunity=opportunity,
