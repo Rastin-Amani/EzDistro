@@ -43,6 +43,12 @@ JOB_TYPES = (
     "find_distribution_opportunities",
     "generate_distribution_draft",
     "distribution_sync",
+    # parasite (scope-first autonomous promotion)
+    "parasite_refresh_pages",
+    "parasite_plan",
+    "parasite_generate_draft",
+    "parasite_publish",
+    "parasite_tick",
 )
 
 
@@ -85,6 +91,7 @@ def ensure_registered() -> None:
             indexing,
             landing_page,
             link_building,
+            parasite,
             publishing_service,
             research,
             retry_service,
