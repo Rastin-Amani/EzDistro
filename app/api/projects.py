@@ -570,7 +570,17 @@ def _tab_context(
         context["countries"] = country_options(settings.get("targetCountry") or "")
         context["locales"] = locale_options(settings.get("targetLocale") or "")
     elif tab == "integrations":
-        context["integrations"] = IntegrationRepo(pb).list_for_project(project_id)
+        context["integrations"] = [
+            row
+            for row in IntegrationRepo(pb).list_for_project(project_id)
+            if row.get("category") != "parasite"
+        ]
+        from app.services import parasite as parasite_service
+
+        context["parasite_connections"] = [
+            parasite_service.connection_public(row)
+            for row in parasite_service.connections(pb, project_id)
+        ]
         context["categories"] = integration_categories()
         context["health_labels"] = health_labels()
         from app.providers.registry import ProviderRegistry
@@ -611,6 +621,10 @@ def _tab_context(
             "distribution_user": ("Distribution — user"),
             "distribution_draft_system": ("Distribution draft — system"),
             "distribution_draft_user": ("Distribution draft — user"),
+            "parasite_plan_system": ("Parasite plan — system"),
+            "parasite_plan_user": ("Parasite plan — user"),
+            "parasite_draft_system": ("Parasite draft — system"),
+            "parasite_draft_user": ("Parasite draft — user"),
             # legacy aliases (kept resolving: seo_rules → contract, validation → repair)
             "seo_rules": ("SEO rules (legacy)"),
             "validation": ("Article validation (legacy)"),
@@ -663,6 +677,13 @@ def _tab_context(
                     "distribution_campaigns": [],
                     "distribution_platforms": [],
                     "distribution_settings": {"autoRecommendOnPublish": False},
+                    "parasite_connections": [],
+                    "parasite_platforms": [],
+                    "parasite_pages": [],
+                    "parasite_page_count": 0,
+                    "parasite_scope_types": [],
+                    "parasite_modes": [],
+                    "parasite_auto_platforms": [],
                 }
             )
     elif tab == "ai_models":
@@ -1543,6 +1564,10 @@ def save_prompts(
     distribution_user: str = Form(""),
     distribution_draft_system: str = Form(""),
     distribution_draft_user: str = Form(""),
+    parasite_plan_system: str = Form(""),
+    parasite_plan_user: str = Form(""),
+    parasite_draft_system: str = Form(""),
+    parasite_draft_user: str = Form(""),
     seo_rules: str = Form(""),
     validation: str = Form(""),
 ):
@@ -1574,6 +1599,10 @@ def save_prompts(
         "distribution_user": distribution_user,
         "distribution_draft_system": distribution_draft_system,
         "distribution_draft_user": distribution_draft_user,
+        "parasite_plan_system": parasite_plan_system,
+        "parasite_plan_user": parasite_plan_user,
+        "parasite_draft_system": parasite_draft_system,
+        "parasite_draft_user": parasite_draft_user,
         "seo_rules": seo_rules,
         "validation": validation,
     }
