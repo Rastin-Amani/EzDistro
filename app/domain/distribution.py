@@ -60,6 +60,13 @@ class Platform:
     guidance_url: str = ""
     needs_specific_destination: bool = False
     requires_account: bool = True
+    # How an account is connected (parasite publishing): oauth | api_key | manual.
+    auth: str = "manual"
+    # Formats a documented platform API can publish automatically. Empty means
+    # every format for this platform stays a prepared, manually published draft.
+    auto_formats: tuple[str, ...] = ()
+    # Platform hard limit on the rendered body, where one exists (0 = unbounded).
+    max_chars: int = 0
     notes: str = ""
 
     def as_candidate(self) -> dict[str, Any]:
@@ -75,6 +82,9 @@ class Platform:
             "guidance_url": self.guidance_url,
             "needs_specific_destination": self.needs_specific_destination,
             "requires_account": self.requires_account,
+            "auth": self.auth,
+            "auto_formats": list(self.auto_formats),
+            "max_chars": self.max_chars,
             "notes": self.notes,
         }
 
@@ -99,7 +109,14 @@ PLATFORMS: tuple[Platform, ...] = (
             "reposted article; do not claim first-hand results you cannot support."
         ),
         guidance_url="https://www.linkedin.com/help/linkedin/answer/a548457",
-        notes="Professional tone; the reader expects a point of view, not a summary.",
+        auth="oauth",
+        auto_formats=("Short professional post",),
+        max_chars=3000,
+        notes=(
+            "Professional tone; the reader expects a point of view, not a summary. "
+            "Image/video posts and native articles stay manual — only text and link-card "
+            "posts use the Posts API."
+        ),
     ),
     Platform(
         key="devto",
@@ -118,7 +135,28 @@ PLATFORMS: tuple[Platform, ...] = (
             "on your own site so the two versions do not compete."
         ),
         guidance_url="https://dev.to/help",
+        auth="api_key",
+        auto_formats=("Technical tutorial", "Implementation write-up"),
         notes="Show code, setup and failure modes. Do not invent benchmark numbers.",
+    ),
+    Platform(
+        key="x",
+        name="X",
+        url="https://x.com/",
+        description="Short public post for timely observations and a direct link.",
+        formats=("Short post", "Thread"),
+        tags=("technical", "professional", "founder", "explainer"),
+        benefits=("audience_building", "referral_traffic"),
+        link_policy=(
+            "Links are allowed and shortened by the platform. The post must still be "
+            "useful on its own; link-only posts are ignored."
+        ),
+        requirements="A connected X account with posting permission.",
+        guidance_url="https://developer.x.com/en/docs/x-api",
+        auth="api_key",
+        auto_formats=("Short post",),
+        max_chars=280,
+        notes="Automatic posting supports single posts, not long threads.",
     ),
     Platform(
         key="hashnode",
@@ -134,6 +172,8 @@ PLATFORMS: tuple[Platform, ...] = (
         ),
         requirements="An account and a blog. Technical depth is expected.",
         guidance_url="https://hashnode.com/",
+        auth="api_key",
+        auto_formats=("Technical article", "Tutorial"),
     ),
     Platform(
         key="medium",
@@ -173,6 +213,9 @@ PLATFORMS: tuple[Platform, ...] = (
         ),
         guidance_url="https://www.reddit.com/wiki/reddiquette/",
         needs_specific_destination=True,
+        auth="api_key",
+        auto_formats=("Community post where rules allow",),
+        max_chars=40000,
         notes="The recommendation must name the subreddit and the thread's relevance.",
     ),
     Platform(
