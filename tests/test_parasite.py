@@ -530,6 +530,28 @@ def test_parasite_tab_renders_scope_form_and_accounts():
     assert "Page map" in body
 
 
+def test_tab_keeps_scope_and_mode_options_when_the_page_inventory_is_unavailable(
+    monkeypatch,
+):
+    from app.api import projects as P
+    from app.repositories.members import MemberRepo
+    from app.repositories.parasite import ParasitePageRepo
+    from tests.helpers import call_route, make_req, make_user
+
+    pb, project, _ctx = _setup()
+    MemberRepo(pb).add(project=project["id"], user="u1", role="owner")
+
+    def missing(self, *args, **kwargs):
+        raise RuntimeError("Missing collection context.")
+
+    monkeypatch.setattr(ParasitePageRepo, "list_for_project", missing)
+    req = make_req(pb, make_user(), project["id"])
+    body = call_route(P.project_tab, req, project["id"], "distribution").body.decode()
+    assert 'value="website"' in body
+    assert 'value="automatic"' in body
+    assert "Page map is empty" in body
+
+
 def test_parasite_tab_renders_published_results_with_real_ids():
     from app.api import projects as P
     from app.repositories.members import MemberRepo
