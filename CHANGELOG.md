@@ -7,6 +7,15 @@ release builds on. Format is based on [Keep a Changelog](https://keepachangelog.
 > `APP_VERSION` in `app/config.py` tracks the release tag (env-overridable
 > app label).
 
+## [v1.33.2] — 2026-12-04
+
+### Fixed
+- **Every request returned 500 after a fresh image build.** `requirements.txt`
+  only asked for `fastapi>=0.115`, so the build picked up 0.165.1 (with
+  starlette 1.10.0), whose `fastapi.terminal` ASGI wrapper raises
+  `TypeError: get_logger() takes 1 positional argument ...` on every request.
+  FastAPI and Starlette are now pinned to the pair the app is tested with.
+
 ## [v1.33.1] — 2026-12-04
 
 ### Fixed

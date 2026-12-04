@@ -1,5 +1,9 @@
 # --- Web framework ---
-fastapi>=0.115
+# Pinned: a bare `>=` let a build pick up fastapi 0.165.1 + starlette 1.10.0,
+# whose `fastapi.terminal` ASGI wrapper raised TypeError on every request
+# (500 on the whole site). Bump both together after `make check` passes.
+fastapi==0.142.2
+starlette==1.7.0
 uvicorn[standard]>=0.30
 python-multipart
 Jinja2>=3.1.6
