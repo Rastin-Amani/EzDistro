@@ -21,6 +21,7 @@ INTEGRATION_CATEGORIES = (
     "serp",
     "google_ads",
     "indexing",
+    "parasite",
 )
 HEALTH_STATUSES = ("unknown", "healthy", "degraded", "unhealthy")
 
