@@ -14,6 +14,7 @@ from typing import Any
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, Response
+from structlog import get_logger
 
 from app.api.deps import (
     current_user,
@@ -44,12 +45,37 @@ from app.utils import (
 
 router = APIRouter()
 
+logger = get_logger(__name__)
+
 OPEN_STATUSES = ("suggested", "preparing", "ready", "scheduled", "publishing", "failed")
 
 
 # --------------------------------------------------------------------------- #
 # Context helpers (also used by the project tab)
 # --------------------------------------------------------------------------- #
+def parasite_static_context() -> dict[str, Any]:
+    """DB-free options: the start form and catalog must render even when the
+    schema is behind the code (a missing collection must not blank the tab)."""
+    return {
+        "distribution_platforms": [platform.as_candidate() for platform in dist.PLATFORMS],
+        "parasite_platforms": [platform.as_candidate() for platform in dist.PLATFORMS],
+        "parasite_scope_types": [(key, para.SCOPE_LABELS[key]) for key in para.SCOPE_TYPES],
+        "parasite_modes": [(key, para.MODE_LABELS[key]) for key in para.MODES],
+        "parasite_auto_platforms": [
+            platform.key for platform in dist.PLATFORMS if platform.auto_formats
+        ],
+    }
+
+
+def _optional(read: Any, *, fallback: Any, section: str) -> Any:
+    """Degrade one section instead of blanking the whole tab; log the cause."""
+    try:
+        return read()
+    except Exception:
+        logger.warning(f"distribution.tab.section_unavailable: {section}", exc_info=True)
+        return fallback
+
+
 def distribution_tab_context(pb: Any, project_id: str, *, status: str = "") -> dict[str, Any]:
     opportunities = DistributionOpportunityRepo(pb)
     campaigns = DistributionCampaignRepo(pb)
@@ -66,8 +92,16 @@ def distribution_tab_context(pb: Any, project_id: str, *, status: str = "") -> d
     titles = {str(row.get("id") or ""): row.get("title") or "Distribution" for row in campaign_rows}
     for row in rows:
         row["campaignTitle"] = titles.get(str(row.get("campaign") or ""), "")
-    connections = parasite_service.connections(pb, project_id)
-    pages = ParasitePageRepo(pb).list_for_project(project_id)
+    connections = _optional(
+        lambda: parasite_service.connections(pb, project_id),
+        fallback=[],
+        section="parasite_connections",
+    )
+    pages = _optional(
+        lambda: ParasitePageRepo(pb).list_for_project(project_id),
+        fallback=[],
+        section="parasite_pages",
+    )
     return {
         "distribution_counts": counts,
         "distribution_rows": rows,
@@ -76,17 +110,11 @@ def distribution_tab_context(pb: Any, project_id: str, *, status: str = "") -> d
         ),
         "distribution_filter": chosen,
         "distribution_campaigns": campaign_rows,
-        "distribution_platforms": [platform.as_candidate() for platform in dist.PLATFORMS],
         "distribution_settings": service.distribution_settings(pb, project_id),
         "parasite_connections": [parasite_service.connection_public(row) for row in connections],
-        "parasite_platforms": [platform.as_candidate() for platform in dist.PLATFORMS],
         "parasite_pages": pages,
         "parasite_page_count": len(pages),
-        "parasite_scope_types": [(key, para.SCOPE_LABELS[key]) for key in para.SCOPE_TYPES],
-        "parasite_modes": [(key, para.MODE_LABELS[key]) for key in para.MODES],
-        "parasite_auto_platforms": [
-            platform.key for platform in dist.PLATFORMS if platform.auto_formats
-        ],
+        **parasite_static_context(),
     }
 
 
