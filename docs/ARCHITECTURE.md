@@ -103,7 +103,7 @@ app/
                      article_validation, keywords, images, seo_enforce, geo,
                      gutenberg, product_profile, publishing_category
   schemas/           Pydantic models for LLM outputs & retrieval results
-  repositories/      The ONLY code that talks to PocketBase (41 collections)
+  repositories/      The ONLY code that talks to PocketBase (42 collections)
   providers/         External adapters behind protocols + table-driven registry
                      (llm, embedding, reranker, vector_store, publisher, image,
                      serp, google_ads, keyword_source, payments)
@@ -344,6 +344,11 @@ and `app/api/jobs.py` derive from — and self-registered via `@register_job(...
 | `find_distribution_opportunities` | Match one source piece against the code platform catalog (optional SERP evidence; provisional without it) |
 | `generate_distribution_draft` | Write one destination-specific contribution with a deliberate link decision |
 | `distribution_sync` | On publish/update: resolve pending links, flag stale drafts, optionally start a campaign |
+| `parasite_refresh_pages` | Observe the site's real pages (sitemap, home links, WordPress, articles) into `parasite_pages` |
+| `parasite_plan` | Scope-first planning: rank uncovered pages, assign platform/account/format and a multi-link plan |
+| `parasite_generate_draft` | Write one complete platform piece with `[[LINK]]` tokens from verified page material |
+| `parasite_publish` | Publish through the selected account's adapter; records id + URL, never equates it with ranking |
+| `parasite_tick` | Autonomous heartbeat: plan/write for automatic campaigns, publish due pieces, flag stale `publishing` as uncertain |
 
 Adding a type = implement a handler decorated with `@register_job(...)` and add it to
 `JOB_TYPES` (the worker and jobs API read that single list).
@@ -692,6 +697,41 @@ happened — the UI offers Google's Search Console *URL Inspection* link instead
   failing search engine never delays or fails a publish. Every attempt is visible
   in **Activity** with the endpoint receipt or the rejection reason.
 - **History.** The job records *are* the history — no extra collection.
+
+## 6.12 Parasite (scope-first off-site promotion)
+
+Parasite promotes what the project already has, without requiring a blog post:
+pick a scope (whole website / product / service / section), connect publishing
+accounts once, then the worker decides pages, platforms, formats, links and
+cadence.
+
+- **Observed inventory.** `parasite_pages` is built from the sitemap, the home
+  page's real links, WordPress URLs and published articles. Page kind, weight and
+  suitability are inferred from URL/title, never from word count; a planned
+  article URL stays visible but is not a valid link destination yet.
+- **Planning.** `parasite_plan` ranks uncovered pages (commercial/evaluation
+  pages first), assigns a connected account where one exists, and produces one
+  piece per page with a primary + supporting link plan. A page covered by an
+  existing piece moves behind uncovered ones. Batches are throughput, not caps.
+- **Writing.** `parasite_generate_draft` writes one platform-complete piece from
+  the stored page material and inserts `[[LINK]]` / `[[LINK:n]]` tokens. At
+  publish time unresolved links are dropped from the body; an unresolved
+  *primary* link blocks publication and becomes a dependency.
+- **Connections.** Publishing accounts are `integrations` rows with category
+  `parasite`, provider = platform key, encrypted `secretsEnc`. The piece stores
+  the chosen account id; publishing never falls back to "the first enabled one".
+  LinkedIn uses OAuth (personal author, optional company URN); DEV.to, Hashnode,
+  X and Reddit use API keys / tokens. Formats without a documented API stay
+  manual, labelled as such.
+- **Publishing.** Adapters are table-driven (`app/providers/parasite.py`).
+  A 401/403 marks the connection unhealthy and the piece `needs_account`; a
+  timeout after the request may have been accepted raises
+  `AmbiguousPublishError`, which sets `publishState="uncertain"` and is never
+  retried automatically. `parasite_tick` (called from the schedule poll) does
+  the autonomous plan/write/publish cycle with idempotency keys, and only an
+  automatic campaign plans on its own; a manually scheduled piece still publishes
+  because scheduling is an explicit approval. Published ids/URLs are recorded;
+  they are not evidence of indexing, ranking or conversions.
 
 ## 7. Retrieval subsystem
 

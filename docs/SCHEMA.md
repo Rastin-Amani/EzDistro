@@ -35,11 +35,12 @@ Requires:              PocketBase ≥ 0.23
 
 ## 2. Collections overview
 
-41 base collections (+ built-in `users`, extended with `role` / `displayName`).
+42 base collections (+ built-in `users`, extended with `role` / `displayName`).
 The first 20 are the core platform, the middle 13 are the SEO research engine
 (§3.22–§3.34, [SEO_RESEARCH.md](SEO_RESEARCH.md)), the last 6 are billing
 and payments (§3.35–§3.40, [BILLING.md](BILLING.md)), plus 2 distribution
-collections (`distribution_campaigns`, `distribution_opportunities`).
+collections (`distribution_campaigns`, `distribution_opportunities`) and one
+Parasite page inventory (`parasite_pages`).
 
 > **Schema drift — always re-run `make bootstrap` after changing `COLLECTIONS`.**
 > `import_collections` adds new *fields* to existing collections, but PocketBase
@@ -97,8 +98,9 @@ collections (`distribution_campaigns`, `distribution_opportunities`).
 | `billing_payment_events` | Verified provider webhook notifications | unique `eventKey` |
 | `billing_usage` | One row per metered managed-AI generation | unique `operationKey` |
 | `credit_transactions` | **Append-only** managed-AI credit ledger | unique `idempotencyKey` |
-| `distribution_campaigns` | One source piece + stated goal for external distribution | — |
-| `distribution_opportunities` | One destination + writing package per campaign | unique `(project, fingerprint)` |
+| `distribution_campaigns` | One promotion scope (website / product / service / section) or legacy source piece, with mode and cadence | — |
+| `distribution_opportunities` | One planned/published piece per destination: target page, links, account, schedule, publication id/URL | unique `(project, fingerprint)` |
+| `parasite_pages` | Observed website pages (sitemap / internal links / WordPress / articles) with kind, weight and suitability | unique `(project, fingerprint)` |
 
 ### Entity relationships
 

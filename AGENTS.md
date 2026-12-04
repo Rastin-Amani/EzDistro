@@ -41,11 +41,11 @@ make check      # lint -> typecheck -> test
 - **Job handlers self-register** with `@register_job("type")`; the imports in `ensure_registered()` trigger that. Handlers live in `app/services/`. `JOB_TYPES` in `app/jobs/handlers.py` is the single source of truth (the worker and `app/api/jobs.py` derive from it): a new type needs an entry there plus the decorated handler and module import.
 - **Providers are table-driven**: subclass the protocol in `app/providers/base.py`, register the class in `registry._load_adapters()`; it then appears in the UI dropdowns. No provider-specific branches elsewhere.
 - **PocketBase clients use `auto_snake_case=False`** (`app/pb.py`), so field names stay **camelCase** end-to-end. Never "fix" them to snake_case. Admin auth falls back `_superusers` → `_admins` for PB < 0.23.
-- **Distribution workspace** (`app/api|domain|repositories|services/distribution.py`): matches source pieces against a destination catalog and prepares platform-specific drafts; **publication stays manual — nothing posts**. State lives in the 2 `distribution_*` collections.
+- **Parasite** (`app/api|domain|repositories|services/parasite.py`): scope-first off-site promotion. `parasite_pages` is the observed page inventory; campaigns live in the existing 2 `distribution_*` collections (scope/mode/schedule fields). Publishing accounts are `integrations` rows with category `parasite` (encrypted `secretsEnc`) and adapters in `app/providers/parasite.py`. `parasite_tick` runs from the schedule poll: automatic campaigns plan/write/publish; any active campaign publishes a piece whose schedule is due. Ambiguous platform responses set `publishState="uncertain"` and are never retried automatically; a 401/403 disables that account. Publishing records a real id/URL — never equates it with indexing, ranking or conversions. The legacy distribution flow (`distribution_sync` etc.) still prepares manual drafts for article/topic sources.
 
 ## Schema & docs
 
-- The schema (**41 collections**: 20 core, 13 SEO-research, 6 optional billing, 2 distribution) is defined **as code** in `app/scripts/bootstrap_pb.py` — the code wins over `docs/SCHEMA.md` / `docs/ARCHITECTURE.md`, which are committed and copied into the image but may lag.
+- The schema (**42 collections**: 20 core, 13 SEO-research, 6 optional billing, 2 distribution, 1 Parasite page inventory) is defined **as code** in `app/scripts/bootstrap_pb.py` — the code wins over `docs/SCHEMA.md` / `docs/ARCHITECTURE.md`, which are committed and copied into the image but may lag.
 - `docs/` is served in-app at `/help/` (auth-gated); update the relevant doc when behavior changes. Internal pricing/positioning/PRDs go in `private/` (gitignored, never copied into the image), not `docs/`.
 
 ## UI / frontend
