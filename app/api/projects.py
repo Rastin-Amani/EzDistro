@@ -16,6 +16,7 @@ from typing import Any
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse
 from starlette.datastructures import UploadFile as StarletteUploadFile
+from structlog import get_logger
 
 from app.api.deps import (
     PROJECT_ADMIN_ROLES,
@@ -101,6 +102,7 @@ RESEARCH_LANGUAGES = [
 ]
 
 router = APIRouter()
+logger = get_logger(__name__)
 
 TABS = [
     "overview",
@@ -663,27 +665,26 @@ def _tab_context(
     elif tab == "articles":
         context["articles"] = ArticleRepo(pb).list_for_project(project_id, per_page=50)
     elif tab == "distribution":
-        from app.api.distribution import distribution_tab_context
+        from app.api.distribution import distribution_tab_context, parasite_static_context
 
         try:
             context.update(distribution_tab_context(pb, project_id, status=status))
         except Exception:
-            # A read-only tab must never take the whole project page down.
+            # A read-only tab must never take the whole project page down, and a
+            # schema/DB error must not blank the start form's options either.
+            logger.warning(f"distribution.tab.unavailable project={project_id}", exc_info=True)
             context.update(
                 {
                     "distribution_counts": {},
                     "distribution_rows": [],
+                    "parasite_published": [],
                     "distribution_filter": "",
                     "distribution_campaigns": [],
-                    "distribution_platforms": [],
                     "distribution_settings": {"autoRecommendOnPublish": False},
                     "parasite_connections": [],
-                    "parasite_platforms": [],
                     "parasite_pages": [],
                     "parasite_page_count": 0,
-                    "parasite_scope_types": [],
-                    "parasite_modes": [],
-                    "parasite_auto_platforms": [],
+                    **parasite_static_context(),
                 }
             )
     elif tab == "ai_models":
