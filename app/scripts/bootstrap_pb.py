@@ -307,6 +307,7 @@ COLLECTIONS: list[dict[str, Any]] = [
                     "serp",
                     "google_ads",
                     "indexing",
+                    "parasite",
                 ],
                 required=True,
             ),
@@ -370,6 +371,11 @@ COLLECTIONS: list[dict[str, Any]] = [
                     "distribution_user",
                     "distribution_draft_system",
                     "distribution_draft_user",
+                    # parasite (scope-first promotion)
+                    "parasite_plan_system",
+                    "parasite_plan_user",
+                    "parasite_draft_system",
+                    "parasite_draft_user",
                 ],
                 required=True,
             ),
@@ -1373,22 +1379,40 @@ COLLECTIONS: list[dict[str, Any]] = [
         "distribution_campaigns",
         [
             rel("project", "projects", required=True, cascade=True),
-            select("sourceType", ["article", "topic", "project"], required=True),
+            # Legacy source types stay valid so existing rows keep working; a
+            # Parasite campaign adds a scope (website/product/service/section).
+            select(
+                "sourceType",
+                ["article", "topic", "project", "scope"],
+                required=True,
+            ),
             rel("sourceArticle", "articles", cascade=True),
             rel("sourceTopic", "topics", cascade=True),
             t("title", required=True),
             t("goal", max_len=4000),
-            select("status", ["active", "completed", "archived"]),
+            select("status", ["active", "paused", "completed", "archived"]),
+            # Parasite: what is being promoted, and how autonomous it may be.
+            select("scopeType", ["website", "product", "service", "section"]),
+            t("scopeValue"),
+            t("scopeUrl"),
+            select("mode", ["review_first", "automatic"]),
+            num("cadenceDays"),
+            json_field("targetPages"),
+            json_field("linkStrategy"),
+            json_field("coverage"),
+            json_field("plan"),
             json_field("recommendation"),
             json_field("summary"),
             rel("lastJob", "jobs"),
             date("lastRunAt"),
+            date("lastPlannedAt"),
             t("createdBy"),
         ],
         indexes=[
             "CREATE INDEX idx_dist_campaign_project_status ON distribution_campaigns (project, status)",
             "CREATE INDEX idx_dist_campaign_article ON distribution_campaigns (sourceArticle)",
             "CREATE INDEX idx_dist_campaign_topic ON distribution_campaigns (sourceTopic)",
+            "CREATE INDEX idx_dist_campaign_scope ON distribution_campaigns (project, scopeType)",
         ],
     ),
     col(
@@ -1404,9 +1428,55 @@ COLLECTIONS: list[dict[str, Any]] = [
             t("destinationUrl"),
             select(
                 "status",
-                ["suggested", "preparing", "ready", "published", "dismissed"],
+                [
+                    "suggested",
+                    "preparing",
+                    "ready",
+                    "scheduled",
+                    "publishing",
+                    "published",
+                    "failed",
+                    "dismissed",
+                ],
                 required=True,
             ),
+            # Parasite additions: target page, planned piece, campaign links.
+            t("pageUrl"),
+            t("pageTitle"),
+            select(
+                "pageKind",
+                [
+                    "product",
+                    "service",
+                    "feature",
+                    "pricing",
+                    "comparison",
+                    "alternative",
+                    "use_case",
+                    "resource",
+                    "blog",
+                    "home",
+                    "other",
+                ],
+            ),
+            t("query"),
+            t("intent"),
+            num("priority"),
+            t("planId"),
+            json_field("links"),
+            rel("account", "integrations"),
+            t("platformAccount"),
+            select(
+                "publishState",
+                ["idle", "scheduled", "publishing", "published", "failed", "uncertain"],
+            ),
+            date("scheduledAt"),
+            t("publicationId"),
+            t("generationSource"),
+            num("linkDensity"),
+            num("attemptCount"),
+            date("lastAttemptAt"),
+            t("lastError", max_len=8000),
             select("fit", ["strong", "possible", "needs_research"]),
             select(
                 "benefit",
@@ -1421,6 +1491,8 @@ COLLECTIONS: list[dict[str, Any]] = [
             t("format"),
             t("headline"),
             t("opening", max_len=8000),
+            t("brief", max_len=8000),
+            json_field("outline"),
             t("whyFit", max_len=8000),
             t("requirements", max_len=8000),
             t("linkPolicy", max_len=8000),
@@ -1451,6 +1523,53 @@ COLLECTIONS: list[dict[str, Any]] = [
             "CREATE UNIQUE INDEX idx_dist_opp_project_fingerprint ON distribution_opportunities (project, fingerprint)",
             "CREATE INDEX idx_dist_opp_project_status ON distribution_opportunities (project, status)",
             "CREATE INDEX idx_dist_opp_campaign ON distribution_opportunities (campaign)",
+            "CREATE INDEX idx_dist_opp_due ON distribution_opportunities (publishState, scheduledAt)",
+        ],
+    ),
+    # ----------------------------------------------------- parasite page map
+    # The inventory of everything a website wants to promote: product, service,
+    # pricing, comparison, feature, use-case and blog pages. Built from the
+    # sitemap, internal links, WordPress sync and published articles. Facts only:
+    # a page appears here because it was observed, never because a model guessed
+    # it exists.
+    col(
+        "parasite_pages",
+        [
+            rel("project", "projects", required=True, cascade=True),
+            t("url", required=True),
+            t("title"),
+            select(
+                "kind",
+                [
+                    "product",
+                    "service",
+                    "feature",
+                    "pricing",
+                    "comparison",
+                    "alternative",
+                    "use_case",
+                    "resource",
+                    "blog",
+                    "home",
+                    "other",
+                ],
+            ),
+            select(
+                "source",
+                ["sitemap", "internal_link", "wordpress", "article", "topic", "manual"],
+            ),
+            select("pageStatus", ["published", "draft", "planned"]),
+            num("weight"),
+            boolean("suitable"),
+            t("reason", max_len=4000),
+            t("summary", max_len=8000),
+            json_field("metadata"),
+            t("fingerprint", required=True),
+            date("lastSeenAt"),
+        ],
+        indexes=[
+            "CREATE UNIQUE INDEX idx_parasite_pages_project_fingerprint ON parasite_pages (project, fingerprint)",
+            "CREATE INDEX idx_parasite_pages_project_kind ON parasite_pages (project, kind)",
         ],
     ),
 ]
@@ -1601,6 +1720,93 @@ DEFAULT_PROMPTS: dict[str, str] = {
         "If LINK DESTINATION is empty the source is not published yet: write [[LINK]]\n"
         "where the link belongs and never invent a URL.\n"
         "Output ONLY the JSON object.\n"
+    ),
+    "parasite_plan_system": (
+        "You plan external promotion for a whole website, not for one article.\n\n"
+        "## WHAT YOU DECIDE\n\n"
+        "For each chosen page: the destination platform, the format, the account, the\n"
+        "angle, the audience, the search intent when one applies, and the links the\n"
+        "reader should receive. Cover different pages; never plan the same page twice\n"
+        "in one run and never repeat an angle already in the campaign.\n\n"
+        "## HARD RULES\n\n"
+        "1. Use only pages supplied in the page inventory. Never invent a URL, a\n"
+        "   product, a feature, a price or a community.\n"
+        "2. Use only platform keys and account ids supplied. If no account is supplied\n"
+        "   for a platform, leave account_id empty; the piece becomes manual work.\n"
+        "3. The primary link must be the page this piece supports. Supporting links must\n"
+        "   be other supplied pages and must genuinely help the reader.\n"
+        "4. The format must be one of that platform's formats. Prefer a format the\n"
+        "   platform can publish automatically when an account exists.\n"
+        "5. Commercial/evaluation pages (product, pricing, comparison, alternative,\n"
+        "   feature, use case) outrank blog archives. No word-count rule exists.\n"
+        "6. Facts first: put an observation in evidence only when it was supplied.\n"
+        "   Never fabricate search volume, rankings, engagement or first-hand use.\n"
+        "7. When a community needs a specific destination that was not supplied, do not\n"
+        "   invent one; choose a platform that does not require it.\n\n"
+        "## OUTPUT\n\n"
+        "Return ONLY JSON:\n"
+        '{"pieces": [{"page_url": "supplied URL", "platform_key": "supplied key", '
+        '"account_id": "supplied id or empty", "format": "one of the platform formats", '
+        '"title": "piece headline", "angle": "the specific promise to the reader", '
+        '"query": "search/community query when relevant or empty", '
+        '"intent": "informational | commercial | transactional | community", '
+        '"audience": "who this is for", "brief": "what the piece must cover", '
+        '"outline": ["point", "point"], '
+        '"evidence": [{"source": "supplied source", "url": "supplied URL", '
+        '"note": "what it establishes"}], '
+        '"links": [{"url": "supplied page URL", "anchor": "natural anchor", '
+        '"kind": "primary|supporting", "placement": "where it belongs", '
+        '"reason": "why the reader benefits", "fallback": "when links are forbidden"}], '
+        '"scheduled_at": "ISO time or empty"}]}\n'
+    ),
+    "parasite_plan_user": (
+        "Plan the next batch of promotion pieces.\n\n"
+        "## SCOPE\n\n{{ parasite_scope }}\n\n"
+        "## OBSERVED PAGES\n\n{{ parasite_pages }}\n\n"
+        "## PLATFORM CATALOG (only these keys)\n\n{{ parasite_platforms }}\n\n"
+        "## CONNECTED ACCOUNTS (only these ids)\n\n{{ parasite_accounts }}\n\n"
+        "## CURRENT COVERAGE\n\n{{ parasite_coverage }}\n\n"
+        "## CONTEXT\n\n"
+        "Language: {{ language }}\nLocale: {{ locale }}\nAudience: {{ audience }}\n"
+        "Brand: {{ brand_name }}\nSite context: {{ site_context }}\n"
+        "Product context: {{ product_context }}\n\n"
+        "Return one piece per page. Choose pages that are not already covered when the\n"
+        "list allows it. Output ONLY the JSON object.\n"
+    ),
+    "parasite_draft_system": (
+        "You write ONE complete piece for ONE external platform. The reader must get\n"
+        "real value even if they never click a link.\n\n"
+        "## RULES\n\n"
+        "1. Match the platform's format and limits exactly. No filler, no hashtag walls,\n"
+        "   no engagement bait, no fake enthusiasm, no invented experience or numbers.\n"
+        "2. Make the offering clear without turning the piece into an advertisement. Use\n"
+        "   only product facts present in the supplied page material.\n"
+        "3. Use the supplied links. Write the link token as [[LINK]] for the primary\n"
+        "   link and [[LINK:2]], [[LINK:3]] for supporting links, only at the exact\n"
+        "   sentence where the reader benefits. Never write a raw URL.\n"
+        "4. If the material does not support a claim, leave the claim out or list it in\n"
+        "   claims with what evidence is missing.\n"
+        "5. Organise for this platform: a professional feed post is not a tutorial; a\n"
+        "   tutorial is not a forum answer.\n\n"
+        "## OUTPUT\n\n"
+        "Return ONLY JSON:\n"
+        '{"headline": "...", "body": "complete platform-ready text with link tokens", '
+        '"links": [{"url": "supplied URL", "anchor": "anchor text", '
+        '"kind": "primary|supporting", "placement": "where it belongs", '
+        '"reason": "why it helps", "fallback": "when links are forbidden"}], '
+        '"instructions": ["how to publish manually when needed"], '
+        '"claims": [{"claim": "claim made", "needs": "missing support"}]}\n'
+    ),
+    "parasite_draft_user": (
+        "Write the piece.\n\n"
+        "## PIECE\n\n{{ parasite_piece }}\n\n"
+        "## TARGET PAGE\n\n{{ parasite_page }}\n\n"
+        "## LINKS\n\n{{ parasite_links }}\n\n"
+        "## LINK POLICY\n\n{{ parasite_link_policy }}\n\n"
+        "## CONTEXT\n\n"
+        "Language: {{ language }}\nLocale: {{ locale }}\nAudience: {{ audience }}\n"
+        "Brand: {{ brand_name }}\nBrand voice: {{ brand_voice }}\n\n"
+        "Every planned link needs a token in the body. Output ONLY the JSON object.\n"
     ),
 }
 
