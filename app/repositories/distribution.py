@@ -43,6 +43,11 @@ class DistributionCampaignRepo(BaseRepo):
         goal: str = "",
         recommendation: dict[str, Any] | None = None,
         created_by: str = "",
+        scope_type: str = "",
+        scope_value: str = "",
+        scope_url: str = "",
+        mode: str = "",
+        cadence_days: int = 0,
     ) -> dict[str, Any]:
         return super().create(
             {
@@ -53,6 +58,15 @@ class DistributionCampaignRepo(BaseRepo):
                 "title": title,
                 "goal": goal,
                 "status": "active",
+                "scopeType": scope_type,
+                "scopeValue": scope_value,
+                "scopeUrl": scope_url,
+                "mode": mode or "review_first",
+                "cadenceDays": cadence_days,
+                "targetPages": [],
+                "linkStrategy": {},
+                "coverage": {},
+                "plan": {},
                 "recommendation": recommendation or {},
                 "summary": {},
                 "createdBy": created_by,
@@ -77,6 +91,10 @@ class DistributionCampaignRepo(BaseRepo):
             filters.append(f"sourceTopic={_q(topic_id)}")
         return self.list_records(filter=" && ".join(filters), sort="-created", per_page=50)
 
+    def all_active(self) -> list[dict[str, Any]]:
+        """Every active campaign, paged: the tick must not miss one."""
+        return self.list_all(filter=f"status={_q('active')}", sort="-created")
+
 
 class DistributionOpportunityRepo(BaseRepo):
     collection = "distribution_opportunities"
@@ -89,11 +107,16 @@ class DistributionOpportunityRepo(BaseRepo):
         "provisional": True,
         "evidence": [],
         "link": {},
+        "links": [],
         "claims": [],
         "draftHistory": [],
         "draftVersion": 0,
         "draftEdited": False,
         "sourceStale": False,
+        "publishState": "idle",
+        "attemptCount": 0,
+        "linkDensity": 0,
+        "priority": 0,
     }
 
     def create_opportunity(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -111,6 +134,10 @@ class DistributionOpportunityRepo(BaseRepo):
         if status:
             filters.append(status)
         return self.list_records(filter=" && ".join(filters), sort="created", per_page=per_page)
+
+    def all_for_campaign(self, campaign_id: str) -> list[dict[str, Any]]:
+        """Every piece in a campaign, paged — plans/coverage must not be capped."""
+        return self.list_all(filter=f"campaign={_q(campaign_id)}", sort="created")
 
     def list_for_project(
         self,
