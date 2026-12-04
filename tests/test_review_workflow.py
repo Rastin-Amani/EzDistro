@@ -144,6 +144,50 @@ def test_validator_keyword_requirements():
     assert "keyword_absent" in codes
 
 
+def test_validator_ignores_legitimate_code_examples_and_todo_prose():
+    html = (
+        "<h2>Placeholders</h2>"
+        "<p>Variables like <code>{{customer_name}}</code> must survive, and a "
+        "comment that logs a TODO is normal.</p>"
+        "<p>" + ("word " * 50).strip() + "</p>"
+    )
+    report = ArticleValidator(min_words=10).validate(
+        title="T",
+        slug="t",
+        outline={},
+        sections=[{"heading": "A", "content": "<p>text</p>"}],
+        html=html,
+    )
+    codes = {i.code for i in report.issues}
+    assert "suspicious_output" not in codes
+
+
+def test_validator_still_flags_leaked_template_tokens_in_prose():
+    report = ArticleValidator(min_words=10).validate(
+        title="T",
+        slug="t",
+        outline={},
+        sections=[{"heading": "A", "content": "<p>text</p>"}],
+        html="<h2>A</h2><p>{{ article.title }} leaked</p>",
+    )
+    assert "suspicious_output" in {i.code for i in report.issues}
+
+
+def test_validator_treats_ampersand_and_as_equivalent_for_keyword():
+    html = "<h2>Content automation and publishing</h2><p>" + ("word " * 50).strip() + "</p>"
+    report = ArticleValidator(min_words=10, keyword="content automation & publishing").validate(
+        title="Content automation and publishing",
+        slug="t",
+        outline={},
+        sections=[{"heading": "A", "content": "<p>text</p>"}],
+        html=html,
+    )
+    codes = {i.code for i in report.issues}
+    assert "keyword_in_title" not in codes
+    assert "keyword_in_headings" not in codes
+    assert "keyword_absent" not in codes
+
+
 # ---------------------------------------------------------------------------
 # Revision service
 # ---------------------------------------------------------------------------

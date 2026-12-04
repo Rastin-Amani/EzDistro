@@ -259,6 +259,21 @@ def _collect_intended_links(outline: dict[str, Any] | None) -> list[dict[str, An
     return links
 
 
+def _strip_code_blocks(html: str) -> str:
+    """Remove literal code examples before suspicious-output checks.
+
+    Articles about templating, translation or automation legitimately quote
+    ``{{customer_name}}`` or ``TODO`` inside ``<code>``/``<pre>`` samples; those
+    are content, not leaked prompt tokens.
+    """
+    return re.sub(
+        r"<(code|pre)\b[^>]*>.*?</\1>",
+        " ",
+        html,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+
+
 def _add_content_checks(issues: list[ValidationIssue], html: str) -> None:
     """Duplicate headings, broken internal links, suspicious output."""
     headings = re.findall(r"<h2[^>]*>(.*?)</h2>", html, re.IGNORECASE | re.DOTALL)
@@ -280,40 +295,56 @@ def _add_content_checks(issues: list[ValidationIssue], html: str) -> None:
             ValidationIssue("broken_internal_link", f"invalid link target: {stripped[:80]}")
         )
 
-    if "{{" in html or "}}" in html:
+    # Prompt templates reach the article as ``{{ article.title }}`` (spaces
+    # from the source prompt); merge tags in prose are written ``{{name}}``.
+    # Requiring the space keeps legitimate examples from failing the article.
+    prose = _strip_code_blocks(html)
+    if re.search(r"\{\{\s|\s\}\}", prose):
         issues.append(
             ValidationIssue("suspicious_output", "unrendered template tokens remain in the article")
         )
-    suspicious = re.findall(r"\b(TODO|FIXME|Lorem ipsum|lorem ipsum|PLACEHOLDER)\b", html)
+    # TODO/FIXME are ordinary words in articles about code review and
+    # automation; the old broad match failed those articles. Only flag clearly
+    # leftover filler text.
+    suspicious = re.findall(r"\b(Lorem ipsum|lorem ipsum)\b|\[PLACEHOLDER\]", prose)
     if suspicious:
         issues.append(
             ValidationIssue(
                 "suspicious_output",
-                f"placeholder text present: {', '.join(sorted(set(suspicious)))}",
+                "placeholder text present: Lorem ipsum",
             )
         )
 
 
+def _norm_keyword_text(value: str) -> str:
+    """Compare keywords without failing on ``&`` vs ``and`` or HTML entities."""
+    import html as html_lib
+
+    text = html_lib.unescape(str(value or "")).replace("&", " and ")
+    return " ".join(text.lower().split())
+
+
 def _add_keyword_checks(issues: list[ValidationIssue], title: str, html: str, keyword: str) -> None:
     """Configured SEO requirements — keyword placement checks."""
-    title_l = (title or "").lower()
-    if keyword not in title_l:
+    keyword_n = _norm_keyword_text(keyword)
+    title_n = _norm_keyword_text(title)
+    first_para_n = _norm_keyword_text(_first_paragraph(html))
+    if keyword_n not in title_n:
         issues.append(
             ValidationIssue("keyword_in_title", f"keyword «{keyword}» is missing from the title")
         )
-    first_para = _first_paragraph(html).lower()
-    if keyword not in title_l and keyword not in first_para:
+    if keyword_n not in title_n and keyword_n not in first_para_n:
         issues.append(
             ValidationIssue(
                 "keyword_in_intro", f"keyword «{keyword}» is missing from title and first paragraph"
             )
         )
     headings = re.findall(r"<h2[^>]*>(.*?)</h2>", html, re.IGNORECASE | re.DOTALL)
-    if not any(keyword in re.sub(r"<[^>]+>", "", h).lower() for h in headings):
+    if not any(keyword_n in _norm_keyword_text(re.sub(r"<[^>]+>", "", h)) for h in headings):
         issues.append(
             ValidationIssue("keyword_in_headings", f"keyword «{keyword}» appears in no heading")
         )
-    if strip_html(html).lower().count(keyword) == 0:
+    if keyword_n not in _norm_keyword_text(strip_html(html)):
         issues.append(
             ValidationIssue("keyword_absent", f"keyword «{keyword}» never appears in the article")
         )

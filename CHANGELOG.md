@@ -7,6 +7,17 @@ release builds on. Format is based on [Keep a Changelog](https://keepachangelog.
 > `APP_VERSION` in `app/config.py` tracks the release tag (env-overridable
 > app label).
 
+## [v1.33.1] — 2026-12-04
+
+### Fixed
+- **Valid articles failed assembly because they discussed code.** The
+  suspicious-output check flagged any `{{`/`}}` (including `{{customer_name}}`
+  inside `<code>` examples) and treated the ordinary words `TODO`/`FIXME` as
+  leftover placeholders. Code samples are now ignored and only template tokens
+  shaped like the prompt templates (`{{ article.title }}`) are rejected.
+- **`&` in a keyword failed the keyword-in-heading check.** Keyword comparison
+  now treats `&` and `and` (and HTML entities such as `&amp;`) as equivalent.
+
 ## [v1.33.0] — 2026-12-03
 
 ### Added
