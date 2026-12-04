@@ -47,6 +47,11 @@ PROMPT_TYPES = (
     "distribution_user",
     "distribution_draft_system",
     "distribution_draft_user",
+    # parasite (scope-first autonomous promotion)
+    "parasite_plan_system",
+    "parasite_plan_user",
+    "parasite_draft_system",
+    "parasite_draft_user",
 )
 
 
