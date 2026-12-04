@@ -1,8 +1,9 @@
 """Distribution workspace — campaigns, opportunity queue, writing packages.
 
-Publication stays manual: the app finds worthwhile destinations, prepares a
-platform-specific draft with a deliberate link decision, and records the public
-URL afterwards. Nothing here posts anywhere.
+Legacy article/topic campaigns prepare platform-specific drafts and stay
+manual. Scope-first Parasite campaigns reuse this queue and editor, but their
+publish/schedule/connection routes live in `app/api/parasite.py` and may post
+through a connected platform account.
 """
 
 from __future__ import annotations
@@ -24,12 +25,15 @@ from app.api.deps import (
 )
 from app.api.errors import hx_error, page_guard
 from app.domain import distribution as dist
+from app.domain import parasite as para
 from app.repositories.distribution import (
     DistributionCampaignRepo,
     DistributionOpportunityRepo,
 )
 from app.repositories.jobs import JobRepo
+from app.repositories.parasite import ParasitePageRepo
 from app.services import distribution as service
+from app.services import parasite as parasite_service
 from app.templates import templates
 from app.utils import (
     error_response,
@@ -40,7 +44,7 @@ from app.utils import (
 
 router = APIRouter()
 
-OPEN_STATUSES = ("suggested", "preparing", "ready")
+OPEN_STATUSES = ("suggested", "preparing", "ready", "scheduled", "publishing", "failed")
 
 
 # --------------------------------------------------------------------------- #
@@ -62,13 +66,27 @@ def distribution_tab_context(pb: Any, project_id: str, *, status: str = "") -> d
     titles = {str(row.get("id") or ""): row.get("title") or "Distribution" for row in campaign_rows}
     for row in rows:
         row["campaignTitle"] = titles.get(str(row.get("campaign") or ""), "")
+    connections = parasite_service.connections(pb, project_id)
+    pages = ParasitePageRepo(pb).list_for_project(project_id)
     return {
         "distribution_counts": counts,
         "distribution_rows": rows,
+        "parasite_published": opportunities.list_for_project(
+            project_id, statuses=("published",), per_page=30
+        ),
         "distribution_filter": chosen,
         "distribution_campaigns": campaign_rows,
         "distribution_platforms": [platform.as_candidate() for platform in dist.PLATFORMS],
         "distribution_settings": service.distribution_settings(pb, project_id),
+        "parasite_connections": [parasite_service.connection_public(row) for row in connections],
+        "parasite_platforms": [platform.as_candidate() for platform in dist.PLATFORMS],
+        "parasite_pages": pages,
+        "parasite_page_count": len(pages),
+        "parasite_scope_types": [(key, para.SCOPE_LABELS[key]) for key in para.SCOPE_TYPES],
+        "parasite_modes": [(key, para.MODE_LABELS[key]) for key in para.MODES],
+        "parasite_auto_platforms": [
+            platform.key for platform in dist.PLATFORMS if platform.auto_formats
+        ],
     }
 
 
@@ -168,6 +186,11 @@ def distribution_campaign_page(request: Request, project_id: str, campaign_id: s
     pb = request.state.pb
     material = service.source_material(pb, campaign)
     opportunities = DistributionOpportunityRepo(pb).list_for_campaign(campaign_id)
+    pages = ParasitePageRepo(pb).list_for_project(project_id)
+    links_by_piece = {
+        str(row.get("id") or ""): list(row.get("links") or []) for row in opportunities
+    }
+    connections = parasite_service.connections(pb, project_id)
 
     def _count(value: str) -> int:
         return DistributionOpportunityRepo(pb).count(
@@ -179,7 +202,7 @@ def distribution_campaign_page(request: Request, project_id: str, campaign_id: s
         request,
         "pages/distribution/campaign.html",
         {
-            "title": campaign.get("title") or "Distribution",
+            "title": campaign.get("title") or "Parasite",
             "project": project,
             "campaign": campaign,
             "source_article": material["article"],
@@ -187,9 +210,19 @@ def distribution_campaign_page(request: Request, project_id: str, campaign_id: s
             "source_url": material["url"],
             "source_published": material["published"],
             "opportunities": opportunities,
+            "links_by_piece": links_by_piece,
             "counts": counts,
             "recommendation": campaign.get("recommendation") or {},
             "summary": campaign.get("summary") or {},
+            "parasite": bool(campaign.get("scopeType")),
+            "parasite_coverage": para.coverage(pages, opportunities),
+            "parasite_pages": pages,
+            "parasite_connections": [
+                parasite_service.connection_public(row) for row in connections
+            ],
+            "parasite_modes": [(key, para.MODE_LABELS[key]) for key in para.MODES],
+            "parasite_platforms": {p.key: p.name for p in dist.PLATFORMS},
+            "links_label": para.link_labels,
         },
     )
 
@@ -212,9 +245,22 @@ def distribution_opportunity_page(
             {"title": ("Opportunity not found"), "project": project},
         )
     material = service.source_material(request.state.pb, campaign)
-    draft = dist.render_draft_text(
-        opportunity.get("draftBody") or "", opportunity.get("link") or {}
-    )
+    links = list(opportunity.get("links") or [])
+    if links:
+        draft = para.render_body(opportunity.get("draftBody") or "", links)
+        snippet = para.link_snippet(links)
+    else:
+        draft = dist.render_draft_text(
+            opportunity.get("draftBody") or "", opportunity.get("link") or {}
+        )
+        snippet = dist.link_snippet(opportunity.get("link") or {})
+    platform = dist.platform_for(str(opportunity.get("platformKey") or ""))
+    connections = [
+        parasite_service.connection_public(row)
+        for row in parasite_service.connections(
+            request.state.pb, project_id, str(opportunity.get("platformKey") or "")
+        )
+    ]
     return templates.TemplateResponse(
         request,
         "pages/distribution/opportunity.html",
@@ -228,11 +274,21 @@ def distribution_opportunity_page(
             "source_url": material["url"],
             "source_published": material["published"],
             "rendered_draft": draft,
-            "link_snippet": dist.link_snippet(opportunity.get("link") or {}),
+            "link_snippet": snippet,
+            "links": links,
+            "connection_options": connections,
+            "platform": platform,
+            "can_auto": any(
+                row.get("capability", {}).get("automatic")
+                and str(opportunity.get("format") or "")
+                in row.get("capability", {}).get("autoFormats", [])
+                for row in connections
+            ),
             "fit_labels": dist.FIT_LABELS,
             "benefit_labels": dist.BENEFIT_LABELS,
             "statuses": dist.STATUSES,
             "dependencies": dist.DEPENDENCIES,
+            "links_label": para.link_labels,
         },
     )
 
