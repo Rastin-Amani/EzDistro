@@ -17,6 +17,7 @@ from app.api import (
     indexing,
     jobs,
     logs,
+    parasite,
     projects,
     research,
     schedules,
@@ -88,6 +89,7 @@ app.include_router(projects.router)
 app.include_router(articles.router)
 app.include_router(research.router)
 app.include_router(distribution.router)
+app.include_router(parasite.router)
 app.include_router(workspace.router)
 app.include_router(images.router)
 app.include_router(indexing.router)
