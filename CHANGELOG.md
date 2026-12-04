@@ -7,6 +7,17 @@ release builds on. Format is based on [Keep a Changelog](https://keepachangelog.
 > `APP_VERSION` in `app/config.py` tracks the release tag (env-overridable
 > app label).
 
+## [v1.34.1] — 2026-12-04
+
+### Fixed
+- **The Parasite tab went blank when the page inventory was unreadable.**
+  A schema that lags the code (for example a database that has not run
+  `bootstrap` since `parasite_pages` was added) made the whole tab fail, so the
+  start form lost its scope, mode and platform options. Options now come from a
+  DB-free helper and each database-backed section degrades independently with a
+  warning in the log; the form still renders and the page map explains that it
+  is empty.
+
 ## [v1.34.0] — 2026-12-04
 
 ### Added
