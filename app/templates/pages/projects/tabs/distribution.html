@@ -2,13 +2,61 @@
 
 <div id="distribution-tab">
 
-    {{ f.section_head('Distribution', 'Find where your best content genuinely belongs, write the contribution that fits, and record what you published. Nothing is posted for you.',
-        actions='<form hx-post="/projects/' ~ project.id ~ '/distribution/start" hx-swap="none"><input type="hidden" name="source_type" value="project"><button type="submit" class="btn btn-primary btn-sm" hx-disabled-elt="this"><span class="loading loading-spinner loading-xs htmx-indicator"></span>Recommend what to promote next</button></form>') }}
+    {{ f.section_head('Parasite', 'Choose what to promote, connect the accounts once, and Parasite keeps planning, writing, scheduling and publishing where a platform API allows it. Every published piece records its real URL.',
+        actions='<button class="btn btn-primary btn-sm" hx-post="/projects/' ~ project.id ~ '/parasite/pages/refresh" hx-swap="none" hx-disabled-elt="this"><span class="loading loading-spinner loading-xs htmx-indicator"></span>Refresh page map</button>') }}
+
+    {# ── Start a campaign ─────────────────────────────────────────────── #}
+    <section class="card mb-4 min-w-0 border border-base-300 bg-base-100">
+        <div class="border-b border-base-300 px-5 py-3.5">
+            <h3 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">What should Parasite promote?</h3>
+        </div>
+        <form class="card-body grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4"
+              hx-post="/projects/{{ project.id }}/parasite/start" hx-swap="none">
+            <label class="form-control">
+                <span class="mb-1 block text-xs font-medium">Scope</span>
+                <select class="select select-sm w-full" name="scope_type">
+                    {% for key, label in parasite_scope_types %}
+                    <option value="{{ key }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label class="form-control">
+                <span class="mb-1 block text-xs font-medium">Product / service / section</span>
+                <input class="input input-sm w-full" name="scope_value" maxlength="300" placeholder="Leave empty for the whole website" />
+            </label>
+            <label class="form-control">
+                <span class="mb-1 block text-xs font-medium">Its URL (optional)</span>
+                <input class="input input-sm w-full" type="url" name="scope_url" placeholder="https://example.com/pricing" />
+            </label>
+            <label class="form-control">
+                <span class="mb-1 block text-xs font-medium">Mode</span>
+                <select class="select select-sm w-full" name="mode">
+                    {% for key, label in parasite_modes %}
+                    <option value="{{ key }}" {{ 'selected' if key == 'review_first' }}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label class="form-control sm:col-span-2">
+                <span class="mb-1 block text-xs font-medium">Goal (optional)</span>
+                <input class="input input-sm w-full" name="goal" maxlength="4000" placeholder="e.g. get trial signups from comparison shoppers" />
+            </label>
+            <label class="form-control">
+                <span class="mb-1 block text-xs font-medium">Cadence (days)</span>
+                <input class="input input-sm w-full" type="number" min="1" name="cadence_days" value="2" />
+            </label>
+            <div class="flex items-end justify-end">
+                <button class="btn btn-sm btn-primary" type="submit" hx-disabled-elt="this">
+                    <span class="loading loading-spinner loading-xs htmx-indicator"></span>
+                    Start
+                </button>
+            </div>
+        </form>
+    </section>
 
     {% set c = distribution_counts or {} %}
 
-    <div class="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {% for key in ['suggested', 'preparing', 'ready', 'published', 'dismissed'] %}
+    <div class="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+        {% for key in ['suggested', 'preparing', 'ready', 'scheduled', 'publishing', 'published', 'failed', 'dismissed'] %}
         <a href="/projects/{{ project.id }}/tabs/distribution?status={{ key }}"
            hx-get="/projects/{{ project.id }}/tabs/distribution?status={{ key }}"
            hx-target="#tab-content" hx-swap="innerHTML"
@@ -28,7 +76,7 @@
     {# ── Opportunity queue ────────────────────────────────────────────── #}
     <section class="card mb-4 min-w-0 border border-base-300 bg-base-100">
         <div class="flex items-center justify-between gap-2 border-b border-base-300 px-5 py-3.5">
-            <h3 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Opportunities</h3>
+            <h3 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Pieces</h3>
             <span class="text-xs tabular-nums text-base-content/60">{{ distribution_rows|length }}</span>
         </div>
         {% if distribution_rows %}
@@ -36,9 +84,9 @@
             <table class="table table-sm">
                 <thead>
                     <tr class="text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">
-                        <th>Destination</th>
-                        <th class="hidden md:table-cell">Source</th>
-                        <th>Fit</th>
+                        <th>Piece</th>
+                        <th class="hidden md:table-cell">Target page</th>
+                        <th>Publish</th>
                         <th>Status</th>
                         <th class="hidden lg:table-cell">Needs</th>
                         <th><span class="sr-only">Open</span></th>
@@ -48,11 +96,15 @@
                     {% for o in distribution_rows %}
                     <tr>
                         <td class="max-w-64 text-xs">
-                            <a class="font-medium hover:text-primary" href="/projects/{{ project.id }}/distribution/{{ o.campaign }}/opportunities/{{ o.id }}">{{ o.headline or o.destinationName or o.platform }}</a>
-                            <span class="block text-base-content/60">{{ o.platform }}{% if o.destinationName and o.destinationName != o.platform %} · {{ o.destinationName }}{% endif %}</span>
+                            <a class="font-medium hover:text-primary" href="/projects/{{ project.id }}/distribution/{{ o.campaign }}/opportunities/{{ o.id }}">{{ o.draftHeadline or o.headline or o.destinationName or o.platform }}</a>
+                            <span class="block text-base-content/60">{{ o.platform }}{% if o.platformAccount %} · {{ o.platformAccount }}{% endif %}</span>
                         </td>
-                        <td class="hidden max-w-48 text-xs md:table-cell"><span class="line-clamp-2">{{ o.campaignTitle or '—' }}</span></td>
-                        <td><span class="badge badge-sm {{ o.fit|status_badge }}">{{ o.fit|status_label }}</span></td>
+                        <td class="hidden max-w-48 text-xs md:table-cell"><span class="line-clamp-2">{{ o.pageTitle or o.campaignTitle or '—' }}</span></td>
+                        <td class="text-xs">
+                            {% if o.publishState and o.publishState != 'idle' %}
+                            <span class="badge badge-xs {{ o.publishState|status_badge }}">{{ o.publishState|status_label }}</span>
+                            {% else %}<span class="badge badge-soft badge-neutral badge-xs">Manual</span>{% endif %}
+                        </td>
                         <td><span class="badge badge-sm {{ o.status|status_badge }}">{{ o.status|status_label }}</span></td>
                         <td class="hidden text-xs lg:table-cell">
                             {% if o.dependency and o.dependency != 'none' %}
@@ -68,7 +120,36 @@
             </table>
         </div>
         {% else %}
-        {{ f.empty('Nothing in this queue yet', hint='Open a published article and choose “Distribute this article”, or start from the button above.', compact=true) }}
+        {{ f.empty('Nothing planned yet', hint='Start a campaign above. Parasite reads the sitemap, ranks your real pages and plans pieces.', compact=true) }}
+        {% endif %}
+    </section>
+
+    {# ── Results: what actually went live ─────────────────────────────── #}
+    <section class="card mb-4 min-w-0 border border-base-300 bg-base-100">
+        <div class="flex items-center justify-between gap-2 border-b border-base-300 px-5 py-3.5">
+            <h3 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Results</h3>
+            <span class="text-xs tabular-nums text-base-content/60">{{ parasite_published|length }}</span>
+        </div>
+        {% if parasite_published %}
+        <ul class="divide-y divide-base-300">
+            {% for piece in parasite_published %}
+            <li class="px-5 py-3">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <a class="min-w-0 flex-1 truncate text-sm font-medium hover:text-primary" href="/projects/{{ project.id }}/distribution/{{ piece.campaign }}/opportunities/{{ piece.id }}">{{ piece.draftHeadline or piece.headline or piece.platform }}</a>
+                    <span class="badge badge-soft badge-neutral badge-xs">{{ piece.platform }}</span>
+                    {% if piece.platformAccount %}<span class="text-xs text-base-content/60">{{ piece.platformAccount }}</span>{% endif %}
+                    <span class="text-xs tabular-nums text-base-content/60">{{ piece.publishedAt|loc_dt }}</span>
+                </div>
+                {% if piece.publishedUrl %}
+                <a class="mt-0.5 block break-all text-xs text-primary hover:underline" href="{{ piece.publishedUrl }}" target="_blank" rel="noopener">{{ piece.publishedUrl }}</a>
+                {% endif %}
+                {% if piece.publicationId %}<p class="mt-0.5 font-mono text-[0.7rem] text-base-content/55">id {{ piece.publicationId }}</p>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        <p class="border-t border-base-300 px-5 py-2 text-xs leading-relaxed text-base-content/60">Published is not indexed, ranked or converting — these are the real ids and URLs the platform returned.</p>
+        {% else %}
+        {{ f.empty('Nothing published yet', hint='Pieces publish after you schedule them (or automatically, once an account for that format is connected).', compact=true) }}
         {% endif %}
     </section>
 
@@ -83,15 +164,200 @@
             {% for campaign in distribution_campaigns %}
             <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3">
                 <a class="min-w-0 flex-1 truncate text-sm font-medium hover:text-primary" href="/projects/{{ project.id }}/distribution/{{ campaign.id }}">{{ campaign.title }}</a>
+                {% if campaign.mode %}<span class="badge badge-soft badge-info badge-xs">{{ campaign.mode|status_label }}</span>{% endif %}
+                {% if campaign.scopeType %}<span class="badge badge-soft badge-neutral badge-xs">{{ campaign.scopeType|status_label }}</span>{% endif %}
                 <span class="badge badge-sm {{ campaign.status|status_badge }}">{{ campaign.status|status_label }}</span>
                 <span class="text-xs text-base-content/60">{{ campaign.lastRunAt|loc_dt }}</span>
             </li>
             {% endfor %}
         </ul>
         {% else %}
-        {{ f.empty('No campaigns yet', hint='A campaign is one source piece and the destinations worth writing for.', compact=true) }}
+        {{ f.empty('No campaigns yet', hint='A campaign promotes a scope — the whole website, a product, a service or a section.', compact=true) }}
         {% endif %}
     </section>
+
+    {# ── Connections + page map ───────────────────────────────────────── #}
+    <div class="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section class="card min-w-0 border border-base-300 bg-base-100">
+            <div class="flex items-center justify-between gap-2 border-b border-base-300 px-5 py-3.5">
+                <h3 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Publishing accounts</h3>
+                <span class="text-xs text-base-content/60">{{ parasite_connections|length }}</span>
+            </div>
+            {% if parasite_connections %}
+            <ul class="divide-y divide-base-300">
+                {% for conn in parasite_connections %}
+                <li class="px-5 py-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ conn.name }}</span>
+                        <span class="badge badge-soft badge-neutral badge-xs">{{ conn.platform }}</span>
+                        <span class="badge badge-xs {{ conn.health|status_badge }}">{{ conn.health|status_label }}</span>
+                        {% if not conn.enabled %}<span class="badge badge-soft badge-warning badge-xs">Disabled</span>{% endif %}
+                    </div>
+                    <p class="mt-1 text-xs text-base-content/60">
+                        {{ conn.auth|upper }}{% if conn.accountName %} · {{ conn.accountName }}{% endif %}{% if conn.destination %} · {{ conn.destination }}{% endif %}
+                        {% if conn.expiresAt %} · token expires {{ conn.expiresAt|loc_dt }}{% endif %}
+                    </p>
+                    <p class="mt-0.5 text-xs text-base-content/55">
+                        {% if conn.capability.autoFormats %}Auto-publishes: {{ conn.capability.autoFormats|join(', ') }}{% else %}Manual only for every format{% endif %}
+                        {% if conn.capability.manualFormats %} · Manual: {{ conn.capability.manualFormats|join(', ') }}{% endif %}
+                    </p>
+                    <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                        {% if conn.auth == 'oauth' %}
+                        <a class="btn btn-ghost btn-xs" href="/projects/{{ project.id }}/parasite/connections/{{ conn.id }}/connect">{{ 'Reconnect' if conn.accountUrn else 'Connect' }}</a>
+                        {% endif %}
+                        <button class="btn btn-ghost btn-xs" hx-post="/projects/{{ project.id }}/parasite/connections/{{ conn.id }}/test" hx-swap="none" hx-disabled-elt="this">Test</button>
+                        <button class="btn btn-ghost btn-xs" hx-post="/projects/{{ project.id }}/parasite/connections/{{ conn.id }}/toggle" hx-swap="none">{{ 'Disable' if conn.enabled else 'Enable' }}</button>
+                        <button class="btn btn-ghost btn-xs text-error" hx-post="/projects/{{ project.id }}/parasite/connections/{{ conn.id }}/delete" hx-swap="none" hx-confirm="Remove this account? Scheduled pieces that use it will stop.">Remove</button>
+                    </div>
+                    <details class="group mt-2">
+                        <summary class="cursor-pointer select-none text-xs text-base-content/60 hover:text-primary">Edit account</summary>
+                        <form class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2" hx-post="/projects/{{ project.id }}/parasite/connections" hx-swap="none">
+                            <input type="hidden" name="record_id" value="{{ conn.id }}" />
+                            <input type="hidden" name="platform" value="{{ conn.platformKey }}" />
+                            <label class="form-control">
+                                <span class="mb-1 block text-xs font-medium">Label</span>
+                                <input class="input input-sm w-full" name="display_name" value="{{ conn.name }}" />
+                            </label>
+                            <label class="form-control">
+                                <span class="mb-1 block text-xs font-medium">Account name</span>
+                                <input class="input input-sm w-full" name="account_name" value="{{ conn.accountName }}" />
+                            </label>
+                            <label class="form-control">
+                                <span class="mb-1 block text-xs font-medium">Account URN / publication / subreddit</span>
+                                <input class="input input-sm w-full" name="account_urn" value="{{ conn.accountUrn }}" />
+                            </label>
+                            <label class="form-control">
+                                <span class="mb-1 block text-xs font-medium">Publication ID (Hashnode)</span>
+                                <input class="input input-sm w-full" name="publication_id" value="{{ conn.publicationId }}" />
+                            </label>
+                            <label class="form-control">
+                                <span class="mb-1 block text-xs font-medium">Subreddit (Reddit)</span>
+                                <input class="input input-sm w-full" name="subreddit" value="{{ conn.subreddit }}" />
+                            </label>
+                            <label class="form-control">
+                                <span class="mb-1 block text-xs font-medium">Username</span>
+                                <input class="input input-sm w-full" name="username" value="{{ conn.username }}" />
+                            </label>
+                            <label class="form-control">
+                                <span class="mb-1 block text-xs font-medium">OAuth client ID</span>
+                                <input class="input input-sm w-full" name="client_id" value="{{ conn.clientId }}" />
+                            </label>
+                            <label class="form-control">
+                                <span class="mb-1 block text-xs font-medium">OAuth client secret (blank keeps it)</span>
+                                <input class="input input-sm w-full" type="password" name="client_secret" autocomplete="new-password" />
+                            </label>
+                            <label class="form-control">
+                                <span class="mb-1 block text-xs font-medium">API key / access token (blank keeps it)</span>
+                                <input class="input input-sm w-full" type="password" name="api_key" autocomplete="new-password" />
+                            </label>
+                            <label class="form-control">
+                                <span class="mb-1 block text-xs font-medium">Password (blank keeps it)</span>
+                                <input class="input input-sm w-full" type="password" name="password" autocomplete="new-password" />
+                            </label>
+                            <label class="form-control sm:col-span-2">
+                                <span class="mb-1 block text-xs font-medium">Redirect URL</span>
+                                <input class="input input-sm w-full" name="redirect_uri" value="{{ conn.redirectUri }}" />
+                            </label>
+                            <div class="flex justify-end sm:col-span-2">
+                                <button class="btn btn-xs btn-primary" type="submit" hx-disabled-elt="this">Save changes</button>
+                            </div>
+                        </form>
+                    </details>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            {{ f.empty('No publishing accounts', hint='Connect an account to publish automatically; without one, pieces stay prepared drafts.', compact=true) }}
+            {% endif %}
+            <details class="group border-t border-base-300">
+                <summary class="flex cursor-pointer select-none items-center gap-2 px-5 py-3">
+                    <span class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Add an account</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="ms-auto size-4 shrink-0 text-base-content/60 transition-transform group-open:rotate-180"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+                </summary>
+                <form class="card-body grid grid-cols-1 gap-2 border-t border-base-300 p-5 sm:grid-cols-2" hx-post="/projects/{{ project.id }}/parasite/connections" hx-swap="none">
+                    <label class="form-control">
+                        <span class="mb-1 block text-xs font-medium">Platform</span>
+                        <select class="select select-sm w-full" name="platform">
+                            {% for p in parasite_platforms %}
+                            <option value="{{ p.key }}">{{ p.name }} — {{ p.auth|upper }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label class="form-control">
+                        <span class="mb-1 block text-xs font-medium">Label</span>
+                        <input class="input input-sm w-full" name="display_name" placeholder="e.g. Company page" />
+                    </label>
+                    <label class="form-control">
+                        <span class="mb-1 block text-xs font-medium">Account name</span>
+                        <input class="input input-sm w-full" name="account_name" />
+                    </label>
+                    <label class="form-control">
+                        <span class="mb-1 block text-xs font-medium">LinkedIn account URN</span>
+                        <input class="input input-sm w-full" name="account_urn" placeholder="urn:li:person:… or urn:li:organization:…" />
+                    </label>
+                    <label class="form-control">
+                        <span class="mb-1 block text-xs font-medium">Publication ID (Hashnode)</span>
+                        <input class="input input-sm w-full" name="publication_id" placeholder="e.g. 64f…abc" />
+                    </label>
+                    <label class="form-control">
+                        <span class="mb-1 block text-xs font-medium">Subreddit</span>
+                        <input class="input input-sm w-full" name="subreddit" placeholder="e.g. webdev" />
+                    </label>
+                    <label class="form-control">
+                        <span class="mb-1 block text-xs font-medium">Username</span>
+                        <input class="input input-sm w-full" name="username" />
+                    </label>
+                    <label class="form-control">
+                        <span class="mb-1 block text-xs font-medium">OAuth client ID</span>
+                        <input class="input input-sm w-full" name="client_id" />
+                    </label>
+                    <label class="form-control">
+                        <span class="mb-1 block text-xs font-medium">OAuth client secret</span>
+                        <input class="input input-sm w-full" type="password" name="client_secret" autocomplete="new-password" />
+                    </label>
+                    <label class="form-control sm:col-span-2">
+                        <span class="mb-1 block text-xs font-medium">Redirect URL (use exactly)</span>
+                        <input class="input input-sm w-full" name="redirect_uri" value="{{ request.base_url }}auth/parasite/callback" />
+                    </label>
+                    <label class="form-control">
+                        <span class="mb-1 block text-xs font-medium">API key / access token</span>
+                        <input class="input input-sm w-full" type="password" name="api_key" autocomplete="new-password" />
+                    </label>
+                    <label class="form-control">
+                        <span class="mb-1 block text-xs font-medium">Password (Reddit script app)</span>
+                        <input class="input input-sm w-full" type="password" name="password" autocomplete="new-password" />
+                    </label>
+                    <div class="sm:col-span-2 flex justify-end">
+                        <button class="btn btn-sm btn-primary" type="submit" hx-disabled-elt="this">Save account</button>
+                    </div>
+                    <p class="sm:col-span-2 text-xs leading-relaxed text-base-content/60">
+                        Secrets are encrypted at rest and never shown again. LinkedIn: save the client ID/secret and the exact redirect URL, then press Connect. Manual platforms stay prepared drafts.
+                    </p>
+                </form>
+            </details>
+        </section>
+
+        <section class="card min-w-0 border border-base-300 bg-base-100">
+            <div class="flex items-center justify-between gap-2 border-b border-base-300 px-5 py-3.5">
+                <h3 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Page map</h3>
+                <span class="text-xs tabular-nums text-base-content/60">{{ parasite_page_count }}</span>
+            </div>
+            {% if parasite_pages %}
+            <ul class="max-h-80 divide-y divide-base-300 overflow-auto">
+                {% for page in parasite_pages[:60] %}
+                <li class="flex flex-wrap items-center gap-2 px-5 py-2 text-xs">
+                    <span class="badge badge-soft badge-neutral badge-xs">{{ page.kind|status_label }}</span>
+                    <a class="min-w-0 flex-1 truncate hover:text-primary" href="{{ page.url }}" target="_blank" rel="noopener">{{ page.title or page.url }}</a>
+                    {% if not page.suitable %}<span class="badge badge-soft badge-warning badge-xs" title="{{ page.reason }}">unsuitable</span>{% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            {% if parasite_page_count > 60 %}<p class="px-5 py-2 text-xs text-base-content/60">+ {{ parasite_page_count - 60 }} more</p>{% endif %}
+            {% else %}
+            {{ f.empty('Page map is empty', hint='Set the website URL in Settings, then press “Refresh page map”.', compact=true) }}
+            {% endif %}
+        </section>
+    </div>
 
     {# ── Settings + catalog ───────────────────────────────────────────── #}
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -103,8 +369,8 @@
                 <label class="flex cursor-pointer items-start gap-3 text-sm">
                     <input type="checkbox" name="auto_recommend" value="1" class="checkbox checkbox-sm mt-0.5" {{ 'checked' if distribution_settings.get('autoRecommendOnPublish') }}>
                     <span>
-                        <span class="font-medium">Recommend distribution when an article is published</span>
-                        <span class="mt-0.5 block text-xs text-base-content/60">Starts a campaign for the new live page. It still prepares only — you decide what to publish where.</span>
+                        <span class="font-medium">Start Parasite when a new article goes live</span>
+                        <span class="mt-0.5 block text-xs text-base-content/60">Creates the campaign in review mode. Nothing is published without your connected account and mode.</span>
                     </span>
                 </label>
                 <div class="flex justify-end">
@@ -115,14 +381,17 @@
 
         <details class="card group min-w-0 border border-base-300 bg-base-100">
             <summary class="flex cursor-pointer select-none items-center gap-2 px-5 py-3.5">
-                <h3 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Platforms this workspace knows</h3>
+                <h3 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Platforms and their limits</h3>
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="ms-auto size-4 shrink-0 text-base-content/60 transition-transform group-open:rotate-180"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
             </summary>
             <div class="border-t border-base-300 p-5">
                 <ul class="flex flex-col gap-3 text-sm">
-                    {% for p in distribution_platforms %}
+                    {% for p in parasite_platforms %}
                     <li>
-                        <p class="font-medium">{{ p.name }}{% if p.needs_specific_destination %} <span class="badge badge-soft badge-warning badge-xs">Needs a specific destination</span>{% endif %}</p>
+                        <p class="font-medium">{{ p.name }}
+                            {% if p.auto_formats %}<span class="badge badge-soft badge-success badge-xs">auto: {{ p.auto_formats|join(', ') }}</span>
+                            {% else %}<span class="badge badge-soft badge-warning badge-xs">manual only</span>{% endif %}
+                        </p>
                         <p class="mt-0.5 text-xs leading-relaxed text-base-content/60">{{ p.description }}</p>
                         <p class="mt-1 text-xs leading-relaxed text-base-content/65"><b>Links:</b> {{ p.link_policy }}</p>
                     </li>
@@ -132,6 +401,6 @@
         </details>
     </div>
 
-    {# Reload this tab when a distribution action asks for it. #}
+    {# Reload this tab when a parasite action asks for it. #}
     <div class="hidden" hx-get="/projects/{{ project.id }}/tabs/distribution" hx-trigger="refreshDistribution from:body" hx-target="#tab-content" hx-swap="innerHTML"></div>
 </div>

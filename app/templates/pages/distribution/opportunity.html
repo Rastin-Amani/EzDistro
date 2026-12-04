@@ -138,25 +138,43 @@
         <div class="card-body gap-3 p-5 text-sm">
           {% if o.audience %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Audience</p><p class="mt-0.5 leading-relaxed">{{ o.audience }}</p></div>{% endif %}
           {% if o.opening %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Opening</p><p class="mt-0.5 whitespace-pre-wrap leading-relaxed">{{ o.opening }}</p></div>{% endif %}
+          {% if o.brief %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Brief</p><p class="mt-0.5 whitespace-pre-wrap leading-relaxed">{{ o.brief }}</p></div>{% endif %}
+          {% if o.outline %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Outline</p><ol class="mt-0.5 list-decimal space-y-0.5 ps-4 leading-relaxed">{% for point in o.outline %}<li>{{ point }}</li>{% endfor %}</ol></div>{% endif %}
           {% if o.benefit %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Expected benefit</p><p class="mt-0.5 leading-relaxed">{{ benefit_labels.get(o.benefit, o.benefit) }}</p></div>{% endif %}
           {% if o.whyFit %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Fit</p><p class="mt-0.5 leading-relaxed">{{ o.whyFit }}</p></div>{% endif %}
           {% if o.requirements %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Requirements</p><p class="mt-0.5 leading-relaxed">{{ o.requirements }}</p></div>{% endif %}
           {% if o.linkPolicy %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Link policy</p><p class="mt-0.5 leading-relaxed">{{ o.linkPolicy }}</p></div>{% endif %}
           {% if o.nextAction %}<div><p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Next step</p><p class="mt-0.5 leading-relaxed">{{ o.nextAction }}</p></div>{% endif %}
           <div>
-            <p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Link</p>
+            <p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Link plan</p>
+            {% if links %}
+            <ul class="mt-1 flex flex-col gap-2">
+              {% for l in links %}
+              <li class="text-xs leading-relaxed {{ 'opacity-50' if not l.include }}">
+                <span class="badge badge-soft badge-neutral badge-xs">{{ l.kind or 'supporting' }}</span>
+                <b>{{ l.anchor or 'anchor' }}</b>
+                {% if l.url %}<a class="mt-0.5 block break-all text-primary hover:underline" href="{{ l.url }}" target="_blank" rel="noopener">{{ l.url }}</a>
+                {% else %}<span class="mt-0.5 block text-warning">URL pending — this link is removed before publishing.</span>{% endif %}
+                {% if l.placement %}<span class="mt-0.5 block text-base-content/60">Placed: {{ l.placement }}</span>{% endif %}
+                {% if l.reason %}<span class="mt-0.5 block text-base-content/60">{{ l.reason }}</span>{% endif %}
+                {% if l.fallback %}<span class="mt-0.5 block text-base-content/55">If not allowed: {{ l.fallback }}</span>{% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% elif link %}
             {% if not link.include %}
             <p class="mt-0.5 leading-relaxed">No link. Publish the contribution on its own.</p>
-            {% elif link.url %}
-            <p class="mt-0.5 leading-relaxed">Anchor: <b>{{ link.anchor or 'the full guide' }}</b></p>
-            <a class="mt-1 inline-flex break-all text-xs text-primary hover:underline" href="{{ link.url }}" target="_blank" rel="noopener">{{ link.url }}</a>
             {% else %}
             <p class="mt-0.5 leading-relaxed">Anchor: <b>{{ link.anchor or 'the full guide' }}</b></p>
-            <p class="mt-1 text-xs text-warning">URL pending — the source is not published yet. The placeholder becomes a plain anchor until a real URL exists.</p>
+            {% if link.url %}
+            <a class="mt-1 inline-flex break-all text-xs text-primary hover:underline" href="{{ link.url }}" target="_blank" rel="noopener">{{ link.url }}</a>
+            {% else %}
+            <p class="mt-1 text-xs text-warning">URL pending — the source is not published yet.</p>
             {% endif %}
-            {% if link.placement %}<p class="mt-1 text-xs text-base-content/65">Placed: {{ link.placement }}</p>{% endif %}
-            {% if link.reason %}<p class="mt-1 text-xs text-base-content/65">{{ link.reason }}</p>{% endif %}
-            {% if link.fallback %}<p class="mt-1 text-xs text-base-content/60">If not allowed: {{ link.fallback }}</p>{% endif %}
+            {% endif %}
+            {% else %}
+            <p class="mt-0.5 leading-relaxed">No link planned.</p>
+            {% endif %}
           </div>
         </div>
       </section>
@@ -167,13 +185,54 @@
         </div>
         <div class="card-body gap-3 p-5">
           <div class="flex flex-wrap items-center gap-2">
-            {% if o.status != 'ready' and o.status != 'published' %}
+            {% if o.status not in ['ready', 'published', 'scheduled', 'publishing'] %}
             <button class="btn btn-sm btn-primary" hx-post="{{ base_url }}/ready" hx-swap="none" hx-disabled-elt="this">Mark ready to publish</button>
             {% endif %}
             {% if o.draftBody %}
             <a class="btn btn-sm btn-ghost" href="{{ base_url }}/export" download>Download</a>
             {% endif %}
           </div>
+
+          {% if o.draftBody %}
+          <form class="flex flex-col gap-2 border-t border-base-300 pt-3" hx-post="/projects/{{ project.id }}/parasite/{{ campaign.id }}/opportunities/{{ o.id }}/publish" hx-swap="none">
+            <p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Automatic publishing</p>
+            <select class="select select-sm w-full" name="account_id" aria-label="Publishing account">
+              <option value="">Choose an account…</option>
+              {% for conn in connection_options %}
+              <option value="{{ conn.id }}" {{ 'selected' if o.account == conn.id }}>{{ conn.name }} ({{ conn.platform }}){{ ' — ' ~ conn.health if conn.health != 'unknown' }}</option>
+              {% endfor %}
+            </select>
+            <p class="text-xs text-base-content/60">
+              {% if can_auto %}This format can publish automatically through the selected account.
+              {% else %}No connected account can publish this format automatically. Use the manual record below.{% endif %}
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <button class="btn btn-sm btn-primary" type="submit" hx-disabled-elt="this" {{ 'disabled' if not can_auto }}>Publish now</button>
+            </div>
+          </form>
+
+          <form class="flex flex-col gap-2 border-t border-base-300 pt-3" hx-post="/projects/{{ project.id }}/parasite/{{ campaign.id }}/opportunities/{{ o.id }}/schedule" hx-swap="none">
+            <p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Schedule</p>
+            <input class="input input-sm w-full" type="datetime-local" name="when" value="{{ o.scheduledAt[:16] if o.scheduledAt else '' }}" aria-label="Publish at" />
+            <select class="select select-sm w-full" name="account_id" aria-label="Account for the schedule">
+              <option value="">Choose an account…</option>
+              {% for conn in connection_options %}
+              <option value="{{ conn.id }}" {{ 'selected' if o.account == conn.id }}>{{ conn.name }} ({{ conn.platform }})</option>
+              {% endfor %}
+            </select>
+            <button class="btn btn-sm btn-ghost" type="submit">Schedule piece</button>
+          </form>
+          {% endif %}
+
+          {% if o.publishState == 'uncertain' %}
+          <form class="flex flex-col gap-2 border-t border-warning/40 pt-3" hx-post="/projects/{{ project.id }}/parasite/{{ campaign.id }}/opportunities/{{ o.id }}/uncertain" hx-swap="none">
+            <p class="font-mono text-[0.7rem] uppercase tracking-[0.073em] text-warning">Uncertain result</p>
+            <p class="text-xs leading-relaxed text-base-content/65">The platform may have accepted this post. Check the account, then record the live URL or mark it safe to retry — never both.</p>
+            <input class="input input-sm w-full" type="url" name="url" placeholder="https://the-live-post…" />
+            <button class="btn btn-sm btn-primary" type="submit" name="published" value="1">Record as published</button>
+            <button class="btn btn-sm btn-ghost" type="submit" name="published" value="">Safe to retry</button>
+          </form>
+          {% endif %}
 
           <label class="form-control">
             <span class="mb-1 block font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Waiting on</span>

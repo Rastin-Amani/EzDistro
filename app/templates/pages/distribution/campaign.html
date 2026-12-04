@@ -4,79 +4,162 @@
 
 {% set rec = recommendation or {} %}
 {% set sum = summary or {} %}
+{% set cov = parasite_coverage or {} %}
+{% set totals = cov.get('totals') or {} %}
 
 <div class="w-full space-y-4">
 
   <div class="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 motion-safe:animate-rise">
     <div class="min-w-0">
-      <p class="flex items-center gap-2 font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60"><span class="h-px w-4 bg-primary" aria-hidden="true"></span>{{ project.name }} · Distribution</p>
+      <p class="flex items-center gap-2 font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60"><span class="h-px w-4 bg-primary" aria-hidden="true"></span>{{ project.name }} · Parasite</p>
       <div class="mt-1.5 flex flex-wrap items-center gap-3">
         <h1 class="max-w-3xl text-[clamp(1.6rem,1.2rem+1.3vw,2.4rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-base-content">{{ campaign.title }}</h1>
         <span class="badge {{ campaign.status|status_badge }}">{{ campaign.status|status_label }}</span>
+        {% if campaign.mode %}<span class="badge badge-soft badge-info">{{ campaign.mode|status_label }}</span>{% endif %}
       </div>
       {% if campaign.goal %}<p class="mt-2.5 max-w-2xl text-sm leading-relaxed text-base-content/65">{{ campaign.goal }}</p>{% endif %}
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <a class="btn btn-sm btn-ghost" href="/projects/{{ project.id }}?tab=distribution">All distribution</a>
+      <a class="btn btn-sm btn-ghost" href="/projects/{{ project.id }}?tab=distribution">All Parasite work</a>
       <a class="btn btn-sm btn-ghost" href="/projects/{{ project.id }}/distribution/{{ campaign.id }}">Refresh</a>
+      {% if parasite %}
+      <form class="flex items-center gap-1" hx-post="/projects/{{ project.id }}/parasite/{{ campaign.id }}/mode" hx-swap="none">
+        <select class="select select-xs" name="mode" hx-post="/projects/{{ project.id }}/parasite/{{ campaign.id }}/mode" hx-trigger="change" hx-swap="none" hx-include="this">
+          {% for key, label in parasite_modes %}
+          <option value="{{ key }}" {{ 'selected' if campaign.mode == key }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </form>
+      <button class="btn btn-sm btn-primary" hx-post="/projects/{{ project.id }}/parasite/{{ campaign.id }}/plan" hx-swap="none" hx-disabled-elt="this">
+        <span class="loading loading-spinner loading-xs htmx-indicator"></span>
+        Plan next pieces
+      </button>
+      {% else %}
       <button class="btn btn-sm btn-primary" hx-post="/projects/{{ project.id }}/distribution/{{ campaign.id }}/find" hx-swap="none" hx-disabled-elt="this">
         <span class="loading loading-spinner loading-xs htmx-indicator"></span>
         Find more opportunities
       </button>
+      {% endif %}
     </div>
   </div>
 
-  {# ── Source ────────────────────────────────────────────────────────── #}
+  {# ── Scope / source ────────────────────────────────────────────────── #}
   <section class="card min-w-0 border border-base-300 bg-base-100">
     <div class="flex items-center justify-between gap-2 border-b border-base-300 px-5 py-3.5">
-      <h2 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Source</h2>
-      {% if source_published %}
-      <span class="badge badge-soft badge-success badge-sm">Live page</span>
+      <h2 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">{{ 'Scope' if parasite else 'Source' }}</h2>
+      {% if source_published or parasite %}
+      <span class="badge badge-soft badge-success badge-sm">{{ 'Whole website' if campaign.scopeType == 'website' else (campaign.scopeType or 'scope')|title }}</span>
       {% else %}
       <span class="badge badge-soft badge-warning badge-sm">Not published yet — links stay unresolved</span>
       {% endif %}
     </div>
     <div class="flex flex-wrap items-start justify-between gap-3 p-5">
       <div class="min-w-0">
+        {% if parasite %}
+        <p class="text-sm font-semibold">{{ campaign.scopeValue or 'The whole website' }}</p>
+        {% if campaign.scopeUrl %}<a class="mt-1 inline-flex break-all text-xs text-primary hover:underline" href="{{ campaign.scopeUrl }}" target="_blank" rel="noopener">{{ campaign.scopeUrl }}</a>{% endif %}
+        <p class="mt-1 text-xs text-base-content/60">{{ (campaign.summary or {}).get('pages') or (campaign.targetPages or [])|length }} observed page(s) in scope · cadence every {{ campaign.cadenceDays or 2 }} day(s)</p>
+        {% else %}
         <p class="text-sm font-semibold">{{ source_article.title or source_topic.title or 'Untitled source' }}</p>
         {% if source_topic.keyword %}<p class="mt-0.5 text-xs text-base-content/60">Primary query: {{ source_topic.keyword }}</p>{% endif %}
         {% if source_article.id %}
         <a class="mt-1 inline-flex text-xs text-primary hover:underline" href="/projects/{{ project.id }}/articles/{{ source_article.id }}">Open the article</a>
         {% endif %}
+        {% endif %}
       </div>
       <div class="min-w-0 text-end">
         {% if source_url %}
         <a class="btn btn-ghost btn-xs" href="{{ source_url }}" target="_blank" rel="noopener">View the live page</a>
-        {% else %}
-        <span class="text-xs text-base-content/60">No public URL yet</span>
         {% endif %}
         {% if sum %}
         <p class="mt-1 text-xs text-base-content/60">
           Last run: {{ sum.get('created', 0) }} new ·
           {{ sum.get('skipped', 0) }} already known ·
-          source: {{ sum.get('researchSource') or 'catalog' }}
+          source: {{ sum.get('source') or sum.get('researchSource') or 'catalog' }}
         </p>
         {% endif %}
       </div>
     </div>
+    {% if parasite and campaign.targetPages %}
+    <details class="border-t border-base-300">
+      <summary class="cursor-pointer select-none px-5 py-3 font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Page priority ({{ campaign.targetPages|length }})</summary>
+      <ol class="flex list-decimal flex-col gap-1.5 px-5 pb-4 ps-8 text-xs">
+        {% for page in campaign.targetPages[:30] %}
+        <li><a class="break-all hover:text-primary" href="{{ page.url }}" target="_blank" rel="noopener">{{ page.title or page.url }}</a>
+          <span class="text-base-content/60">· {{ page.kind|status_label }} · {{ page.covered or 0 }} existing piece(s)</span></li>
+        {% endfor %}
+      </ol>
+      <p class="px-5 pb-4 text-xs leading-relaxed text-base-content/60">Order comes from page kind and existing coverage — commercial/evaluation pages first, then pages with no piece yet. Word count is never a factor.{% if (campaign.targetPages|length) < ((campaign.summary or {}).get('pages') or 0) %} Showing the top {{ campaign.targetPages|length }} of {{ (campaign.summary or {}).get('pages') }}.{% endif %} No traffic or conversion data is connected, so priority never uses numbers it cannot observe.</p>
+    </details>
+    {% endif %}
   </section>
-
   {% if rec.get('message') %}
   <div class="alert alert-soft {{ 'alert-warning' if rec.get('kind') in ['improve_first', 'no_opportunity'] or rec.get('provisional') else 'alert-info' }} text-sm">
     <span>{{ rec.get('message') }}</span>
   </div>
   {% endif %}
 
-  {% if not source_published %}
+  {# ── Coverage ──────────────────────────────────────────────────────── #}
+  {% if parasite %}
+  <section class="card min-w-0 border border-base-300 bg-base-100">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-5 py-3.5">
+      <h2 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Coverage</h2>
+      <div class="flex flex-wrap items-center gap-1.5 text-xs text-base-content/60">
+        <span class="badge badge-soft badge-success badge-xs">supported {{ totals.get('supported', 0) }}</span>
+        <span class="badge badge-soft badge-info badge-xs">upcoming {{ totals.get('upcoming', 0) }}</span>
+        <span class="badge badge-soft badge-warning badge-xs">under-covered {{ totals.get('underCovered', 0) }}</span>
+        <span class="badge badge-soft badge-neutral badge-xs">unsuitable {{ totals.get('unsuitable', 0) }}</span>
+        <button class="btn btn-ghost btn-xs" hx-post="/projects/{{ project.id }}/parasite/{{ campaign.id }}/coverage" hx-swap="none">Recompute</button>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 gap-0 divide-y divide-base-300 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+      <div class="p-5">
+        <p class="mb-2 font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Needs coverage</p>
+        {% set need = cov.get('underCovered') or [] %}
+        {% if need %}
+        <ul class="flex flex-col gap-1.5 text-xs">
+          {% for page in need[:12] %}
+          <li class="flex items-center gap-2"><span class="badge badge-soft badge-neutral badge-xs">{{ page.kind|status_label }}</span><a class="min-w-0 flex-1 truncate hover:text-primary" href="{{ page.url }}" target="_blank" rel="noopener">{{ page.title }}</a></li>
+          {% endfor %}
+        </ul>
+        {% else %}<p class="text-xs text-base-content/60">Every suitable page has at least one planned piece.</p>{% endif %}
+      </div>
+      <div class="p-5">
+        <p class="mb-2 font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Supported by published pieces</p>
+        {% set supported = cov.get('supported') or [] %}
+        {% if supported %}
+        <ul class="flex flex-col gap-1.5 text-xs">
+          {% for page in supported[:12] %}
+          <li class="flex items-center gap-2"><span class="badge badge-soft badge-success badge-xs">{{ page.publishedPieces }}</span><a class="min-w-0 flex-1 truncate hover:text-primary" href="{{ page.url }}" target="_blank" rel="noopener">{{ page.title }}</a></li>
+          {% endfor %}
+        </ul>
+        {% else %}<p class="text-xs text-base-content/60">Nothing published yet. Publishing is not the same as ranking or conversions.</p>{% endif %}
+      </div>
+    </div>
+    {% set unsuitable = cov.get('unsuitable') or [] %}
+    {% if unsuitable %}
+    <details class="border-t border-base-300">
+      <summary class="cursor-pointer select-none px-5 py-3 font-mono text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">Not suitable for links ({{ unsuitable|length }})</summary>
+      <ul class="flex flex-col gap-1.5 px-5 pb-4 text-xs">
+        {% for page in unsuitable[:30] %}
+        <li><a class="break-all hover:text-primary" href="{{ page.url }}" target="_blank" rel="noopener">{{ page.title }}</a><span class="mt-0.5 block text-base-content/60">{{ page.reason }}</span></li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if not parasite and not source_published %}
   <div class="alert alert-soft alert-warning text-sm">
     <span>This source has no live URL. Contributions are prepared with a link placeholder and stay marked <b>waiting for the source page</b> until it is published.</span>
   </div>
   {% endif %}
 
-  {# ── Opportunities ─────────────────────────────────────────────────── #}
+  {# ── Pieces ────────────────────────────────────────────────────────── #}
   <section class="card min-w-0 border border-base-300 bg-base-100">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-5 py-3.5">
-      <h2 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Opportunities</h2>
+      <h2 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">Pieces</h2>
       <div class="flex flex-wrap items-center gap-1.5 text-xs text-base-content/60">
         {% for key, value in counts.items() %}{% if value %}<span class="badge badge-soft badge-neutral badge-xs">{{ key|status_label }} {{ value }}</span>{% endif %}{% endfor %}
       </div>
@@ -88,29 +171,37 @@
         <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <a class="text-sm font-semibold hover:text-primary" href="/projects/{{ project.id }}/distribution/{{ campaign.id }}/opportunities/{{ o.id }}">{{ o.headline or o.destinationName or o.platform }}</a>
-              <span class="badge badge-sm {{ o.fit|status_badge }}">{{ o.fit|status_label }}</span>
+              <a class="text-sm font-semibold hover:text-primary" href="/projects/{{ project.id }}/distribution/{{ campaign.id }}/opportunities/{{ o.id }}">{{ o.draftHeadline or o.headline or o.destinationName or o.platform }}</a>
               <span class="badge badge-sm {{ o.status|status_badge }}">{{ o.status|status_label }}</span>
-              {% if o.provisional %}<span class="badge badge-soft badge-warning badge-xs" title="No live research confirms this">Provisional</span>{% endif %}
+              {% if o.publishState and o.publishState != 'idle' %}<span class="badge badge-soft badge-info badge-xs">{{ o.publishState|status_label }}</span>{% endif %}
+              {% if o.provisional %}<span class="badge badge-soft badge-warning badge-xs" title="No account or live research confirms this">Provisional</span>{% endif %}
             </div>
-            <p class="mt-1 text-xs text-base-content/65">{{ o.platform }}{% if o.destinationName and o.destinationName != o.platform %} · {{ o.destinationName }}{% endif %} · {{ o.format or 'contribution' }}</p>
+            <p class="mt-1 text-xs text-base-content/65">{{ o.platform }}{% if o.platformAccount %} · {{ o.platformAccount }}{% endif %}{% if o.format %} · {{ o.format }}{% endif %}</p>
+            {% if o.pageTitle %}<p class="mt-1 text-xs text-base-content/60">Promotes: {{ o.pageTitle }}</p>{% endif %}
+            {% set links = links_by_piece.get(o.id) or [] %}
+            {% if links %}
+            <p class="mt-1 text-xs text-base-content/60">Links: {% for link in links if link.include %}{{ link.anchor or link.url }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+            {% endif %}
             {% if o.whyFit %}<p class="mt-1.5 max-w-3xl text-xs leading-relaxed text-base-content/65">{{ o.whyFit }}</p>{% endif %}
+            {% if o.lastError %}<p class="mt-1 max-w-3xl text-xs leading-relaxed text-error">{{ o.lastError }}</p>{% endif %}
           </div>
           <div class="flex flex-col items-end gap-1.5">
+            {% if o.scheduledAt %}<span class="text-xs text-base-content/60">{{ o.scheduledAt|loc_dt }}</span>{% endif %}
             {% if o.dependency and o.dependency != 'none' %}
             <span class="badge badge-soft badge-warning badge-xs">{{ o.dependency|status_label }}</span>
             {% endif %}
             {% if o.publishedUrl %}
-            <a class="text-xs text-primary hover:underline" href="{{ o.publishedUrl }}" target="_blank" rel="noopener">Published</a>
+            <a class="text-xs text-primary hover:underline" href="{{ o.publishedUrl }}" target="_blank" rel="noopener">Published piece</a>
             {% endif %}
-            <a class="btn btn-ghost btn-xs" href="/projects/{{ project.id }}/distribution/{{ campaign.id }}/opportunities/{{ o.id }}">{{ 'Open draft' if o.draftBody else 'Prepare' }}</a>
+            {% if o.publicationId %}<span class="font-mono text-[0.7rem] text-base-content/55">id {{ o.publicationId }}</span>{% endif %}
+            <a class="btn btn-ghost btn-xs" href="/projects/{{ project.id }}/distribution/{{ campaign.id }}/opportunities/{{ o.id }}">{{ 'Open' if o.draftBody else 'Prepare' }}</a>
           </div>
         </div>
       </li>
       {% endfor %}
     </ul>
     {% else %}
-    {{ f.empty('No opportunities yet', hint='Run “Find more opportunities”, or wait for the background job to finish. Without a research source, matches are provisional.', compact=true) }}
+    {{ f.empty('No pieces yet', hint='Plan the next pieces. Parasite chooses pages that are not yet covered.', compact=true) }}
     {% endif %}
   </section>
 </div>

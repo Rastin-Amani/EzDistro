@@ -260,4 +260,31 @@
             </form>
         </div>
     </dialog>
+
+    {# ── Parasite publishing accounts ─────────────────────────────────── #}
+    <section class="card mt-6 min-w-0 border border-base-300 bg-base-100">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-5 py-3.5">
+            <div class="min-w-0">
+                <h2 class="text-sm font-semibold">Parasite publishing accounts</h2>
+                <p class="mt-0.5 text-xs text-base-content/60">Off-site accounts Parasite posts through. Secrets are encrypted and never shown again.</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" onclick="window.location='/projects/{{ project.id }}?tab=distribution'">Manage in Parasite</button>
+        </div>
+        {% if parasite_connections %}
+        <ul class="divide-y divide-base-300">
+            {% for conn in parasite_connections %}
+            <li class="flex flex-wrap items-center gap-2 px-5 py-3 text-sm">
+                <span class="min-w-0 flex-1 truncate font-medium">{{ conn.name }}</span>
+                <span class="badge badge-soft badge-neutral badge-xs">{{ conn.platform }}</span>
+                <span class="badge badge-xs {{ conn.health|status_badge }}">{{ conn.health|status_label }}</span>
+                {% if not conn.enabled %}<span class="badge badge-soft badge-warning badge-xs">Disabled</span>{% endif %}
+                {% if conn.accountName %}<span class="text-xs text-base-content/60">{{ conn.accountName }}</span>{% endif %}
+                <button type="button" class="btn btn-ghost btn-xs" onclick="window.location='/projects/{{ project.id }}?tab=distribution'">Open</button>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="px-5 py-4 text-xs text-base-content/60">No publishing accounts yet. Add one in the Parasite tab; pieces stay prepared drafts without one.</p>
+        {% endif %}
+    </section>
 </div>
