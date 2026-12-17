@@ -190,11 +190,12 @@ def _render_auth(request: Request, error: str | None, status_code: int = 200):
         # an empty login card.
         problem = "not_configured"
 
+    provider_text = " or ".join(p["label"] for p in providers) or "Google or GitHub"
     html = templates.get_template("auth/login.html").render(
         request=request,
         title=("Sign in to EzDistro"),
         providers=providers,
-        provider_text=" or ".join(p["label"] for p in providers) or "Google or GitHub",
+        provider_text=provider_text,
         problem=problem,
         error=message,
         toast_type=toast_type,
@@ -204,6 +205,17 @@ def _render_auth(request: Request, error: str | None, status_code: int = 200):
         status_code=status_code,
         headers={"Cache-Control": "no-store"},
     )
+    response.ui_context = {  # type: ignore[attr-defined]
+        "title": "Sign in to EzDistro",
+        "providers": [
+            {key: value for key, value in provider.items() if key != "verifier"}
+            for provider in providers
+        ],
+        "provider_text": provider_text,
+        "problem": problem,
+        "error": message,
+        "toast_type": toast_type,
+    }
 
     if providers:
         # Merge into any still-valid state so two open tabs (or a back button)

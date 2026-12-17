@@ -23,12 +23,14 @@ from app.api import (
     projects,
     research,
     schedules,
+    ui,
     workers,
     workspace,
 )
 from app.config import settings
 from app.middleware import AuthMiddleware
 from app.routes import pwa
+from app.spa import SpaMiddleware
 from app.templates import templates, warm_templates
 
 app = FastAPI(
@@ -84,6 +86,9 @@ app.mount("/static", _CachedStaticFiles(directory="app/static"), name="static")
 app.mount("/help", StaticFiles(directory="docs"), name="help")
 
 
+# Serve the Svelte shell for page navigations (inside auth so gating still runs).
+app.add_middleware(SpaMiddleware)
+
 # auth + correlation middleware (was previously dead code)
 app.add_middleware(AuthMiddleware)
 
@@ -111,6 +116,7 @@ app.include_router(workers.router)
 app.include_router(logs.router)
 app.include_router(billing.router)
 app.include_router(pwa.router)
+app.include_router(ui.router)
 
 if not settings.is_prod:
     from app.routes import debug

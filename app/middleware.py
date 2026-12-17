@@ -28,6 +28,7 @@ PUBLIC_PATHS = [
     "/offline",
     "/api/webhooks/gumroad",
     "/api/gumroad/webhook",
+    "/api/ui",
 ]
 
 # Paths that render identically for anonymous and authenticated visitors AND
@@ -152,6 +153,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # NO_AUTH_PATHS) and otherwise served from a short TTL cache, so a
         # PocketBase round trip only happens on a cache miss.
         request.state.user = None
+        request.state.auth_disabled = False
         disabled = False
 
         path = request.url.path
@@ -172,6 +174,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
             except Exception as e:
                 logger.warning("auth_refresh_failed", error=str(e))
                 _session_evict(token)
+
+        if disabled:
+            request.state.auth_disabled = True
 
         # Local dev only: act as DEV_AUTO_LOGIN_EMAIL without the OAuth round
         # trip (see _dev_auto_user). A disabled account is never auto-signed in.
@@ -228,5 +233,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
             duration_ms=round(elapsed * 1000),
         )
 
+        if disabled:
+            response.delete_cookie("pb_auth")
         clear_request_context()
         return response
