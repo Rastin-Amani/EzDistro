@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from fastapi import APIRouter, Form, Request
@@ -21,6 +22,7 @@ from app.domain.retries import PUBLISH_ATTEMPTS
 from app.domain.sanitize import sanitize_html
 from app.repositories.articles import ArticleRepo, SectionRepo
 from app.repositories.jobs import JobRepo
+from app.repositories.projects import ProjectSettingsRepo
 from app.repositories.publishing_runs import PublishingRunRepo
 from app.repositories.topics import TopicRepo
 from app.services.billing import BillingError, BillingService
@@ -50,6 +52,18 @@ def article_detail(request: Request, project_id: str, article_id: str):
 
     wordpress_url = str(article.get("wordpressUrl") or "")
     gsc_property = search_engines.get_config(request.state.pb, project_id).get("gsc_property") or ""
+    multilingual = (
+        ProjectSettingsRepo(request.state.pb).get_for_project(project_id).get("multilingual") or {}
+    )
+    candidates = (
+        [
+            row
+            for row in ArticleRepo(request.state.pb).list_for_project(project_id, per_page=200)
+            if row.get("id") != article_id and int(row.get("wordpressPostId") or 0)
+        ]
+        if str(multilingual.get("stack") or "") == "polylang"
+        else []
+    )
     return templates.TemplateResponse(
         request,
         "pages/articles/detail.html",
@@ -58,6 +72,8 @@ def article_detail(request: Request, project_id: str, article_id: str):
             "project": project,
             "article": article,
             "sections": sections,
+            "multilingual": multilingual,
+            "translation_candidates": candidates,
             "topic": topic,
             "publish_runs": runs,
             "resume_job": resume_job,
@@ -77,11 +93,14 @@ def save_meta(
     article_id: str,
     title: str = Form(""),
     meta_description: str = Form(""),
+    wp_lang: str = Form(""),
+    translation_of: str = Form(""),
 ):
     require_hx(request)
     require_project_access(request, project_id)
     require_project_role(request, project_id)
-    article = ArticleRepo(request.state.pb).get(article_id)
+    repo = ArticleRepo(request.state.pb)
+    article = repo.get(article_id)
     if not article:
         return error_response("Article not found")
     ensure_record_in_project(article, project_id, "article")
@@ -89,7 +108,33 @@ def save_meta(
     payload: dict = {"title": title, "metaDescription": safe_str(meta_description)}
     if not article.get("slug"):
         payload["slug"] = slugify(title)
-    ArticleRepo(request.state.pb).update(article_id, payload)
+
+    multilingual = (
+        ProjectSettingsRepo(request.state.pb).get_for_project(project_id).get("multilingual") or {}
+    )
+    if str(multilingual.get("stack") or "") == "polylang":
+        lang = re.sub(r"[^A-Za-z0-9_-]", "", safe_str(wp_lang))[:20]
+        source_id = safe_str(translation_of)
+        source = repo.get(source_id) if source_id and source_id != article_id else None
+        if source is not None and source.get("project") != project_id:
+            source = None
+        if source is not None and not int(source.get("wordpressPostId") or 0):
+            return error_response("The translation source must be published first")
+        if (lang, source_id) != (
+            str(article.get("wpLang") or ""),
+            str(article.get("translationOf") or ""),
+        ):
+            key = ""
+            if source:
+                key = str(source.get("translationKey") or source["id"])
+                if not source.get("translationKey"):
+                    # The first variant makes the original the group's root.
+                    repo.update(source["id"], {"translationKey": key})
+            payload["wpLang"] = lang
+            payload["translationOf"] = source["id"] if source else ""
+            payload["translationKey"] = key
+            payload["hreflangStatus"] = "unknown"
+    repo.update(article_id, payload)
     return success_response("Title and description saved")
 
 

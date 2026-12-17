@@ -312,6 +312,7 @@ class PublisherProvider(Protocol):
         meta: dict[str, Any] | None = None,
         excerpt: str = "",
         categories: list[int] | None = None,
+        lang: str = "",
     ) -> PublishResult: ...
     async def update_post(
         self,
@@ -324,6 +325,7 @@ class PublisherProvider(Protocol):
         meta: dict[str, Any] | None = None,
         excerpt: str | None = None,
         categories: list[int] | None = None,
+        lang: str = "",
     ) -> PublishResult: ...
     async def get_post(self, post_id: int) -> WPPost | None: ...
     async def unpublish_post(self, post_id: int) -> PublishResult:

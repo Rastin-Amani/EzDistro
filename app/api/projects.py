@@ -946,6 +946,9 @@ def save_settings(
     url_policy: str = Form(""),
     product_context: str = Form(""),
     landing_page_url: str = Form(""),
+    multilingual_stack: str = Form(""),
+    multilingual_default_lang: str = Form(""),
+    multilingual_languages: str = Form(""),
 ):
     require_hx(request)
     require_project_access(request, project_id)
@@ -978,6 +981,9 @@ def save_settings(
         },
         "publishingMode": safe_str(publishing_mode, "draft"),
         "defaultCategory": safe_str(default_category),
+        "multilingual": _multilingual_settings(
+            multilingual_stack, multilingual_default_lang, multilingual_languages
+        ),
         "targetLocale": safe_str(target_locale),
         "targetCountry": safe_str(target_country),
         "targetAudience": safe_str(target_audience),
@@ -1224,6 +1230,31 @@ async def test_image_generation(request: Request, project_id: str):
             "height": out_h,
         },
     )
+
+
+def _multilingual_settings(stack: str, default_lang: str, languages: str) -> dict[str, Any]:
+    """Parse `locale:lang` pairs; max 10 locales (plan cap, enforced here)."""
+    safe_stack = safe_str(stack, "none") if stack in ("none", "polylang") else "none"
+    pairs: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for raw in (languages or "").split(","):
+        item = raw.strip()
+        if not item:
+            continue
+        locale, _, lang = item.partition(":")
+        locale = locale.strip()
+        lang = (lang or locale).strip()
+        if not locale or locale in seen:
+            continue
+        seen.add(locale)
+        pairs.append({"locale": locale, "lang": lang})
+        if len(pairs) >= 10:
+            break
+    return {
+        "stack": safe_stack,
+        "defaultLang": safe_str(default_lang),
+        "languages": pairs,
+    }
 
 
 def _persist_schedule(pb: Any, project_id: str, kind: str, enabled: str, interval: str) -> None:

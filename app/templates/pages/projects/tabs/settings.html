@@ -70,7 +70,26 @@
         </div>
     {{ f.disclosure_close() }}
 
-    {# ── Retrieval & chunking ──────────────────────────────────────────── #}
+    {# ── Multilingual ──────────────────────────────────────────────────── #}
+    {{ f.disclosure(('Multilingual'), ('One project per locale — Polylang, maximum 10')) }}
+        {% set ml = settings.multilingual or {} %}
+        {% set pairs = ml.languages or [] %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {{ f.select('multilingual_stack', ('WordPress multilingual stack'),
+                [('none', ('None (single language)')), ('polylang', ('Polylang (free)'))], ml.stack or 'none',
+                hint='Polylang needs the bundled mu-plugin for translation linking.') }}
+            {{ f.text('multilingual_default_lang', ('Default Polylang code'), ml.defaultLang or '',
+                dir='ltr', placeholder='en', hint='Not the BCP-47 locale — Polylang uses en, fa, pt_BR…') }}
+            <div class="sm:col-span-2">
+                {% set ml_value %}{% for pair in pairs %}{{ pair.locale }}:{{ pair.lang }}{% if not loop.last %}, {% endif %}{% endfor %}{% endset %}
+                {{ f.textarea('multilingual_languages', ('Languages (locale:Polylang code)'),
+                    ml_value,
+                    rows=2, dir='ltr', placeholder='en_US:en, fa_IR:fa',
+                    hint='Comma separated, maximum 10. One project per locale; research and Search Console stay per project.') }}
+            </div>
+        </div>
+    {{ f.disclosure_close() }}
+
     {{ f.disclosure(('Retrieval & chunking'), ('How documents are split and searched')) }}
         <p class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60 mb-3">{{ ('Chunking') }}</p>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">

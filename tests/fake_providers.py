@@ -331,7 +331,7 @@ class FakePublisher:
         return sorted(results, key=lambda p: p.id)[:per_page]
 
     async def create_post(
-        self, *, title, html, status, slug, meta=None, excerpt="", categories=None
+        self, *, title, html, status, slug, meta=None, excerpt="", categories=None, lang=""
     ) -> PublishResult:
         self.next_id += 1
         self.created.append(
@@ -344,10 +344,23 @@ class FakePublisher:
                 "meta": meta,
                 "excerpt": excerpt,
                 "categories": list(categories or []),
+                "lang": lang,
             }
         )
         if meta:
             self.post_meta.setdefault(self.next_id, {}).update(meta)
+        self.posts.append(
+            WPPost(
+                id=self.next_id,
+                title=title,
+                content_html=html,
+                link=f"https://site.test/?p={self.next_id}",
+                status=status,
+                modified="2026-01-01T00:00:00",
+                slug=slug,
+                excerpt=excerpt,
+            )
+        )
         if self.crash_after_create:
             # simulate worker death right after WP accepted the post:
             # the post id never reaches the database
@@ -378,6 +391,7 @@ class FakePublisher:
         meta=None,
         excerpt=None,
         categories=None,
+        lang="",
     ) -> PublishResult:
         self.updated.append(
             {
@@ -386,8 +400,29 @@ class FakePublisher:
                 "html": html,
                 "status": status,
                 "categories": list(categories or []),
+                "lang": lang,
             }
         )
+        # Reflect the write so a read-back (`get_post`) behaves like WordPress.
+        existing = next((p for p in self.posts if p.id == post_id), None)
+        if existing is not None:
+            existing.title = title or existing.title
+            existing.content_html = html if html is not None else existing.content_html
+            existing.status = status or existing.status
+            existing.modified = "2026-01-01T00:00:01"
+        elif html is not None:
+            self.posts.append(
+                WPPost(
+                    id=post_id,
+                    title=title or "",
+                    content_html=html,
+                    link=f"https://site.test/?p={post_id}",
+                    status=status or "publish",
+                    modified="2026-01-01T00:00:01",
+                    slug=slug or "",
+                    excerpt=excerpt or "",
+                )
+            )
         return PublishResult(post_id=post_id, link=f"https://site.test/?p={post_id}")
 
     async def list_categories(self) -> list[dict[str, Any]]:
@@ -421,6 +456,12 @@ class FakePublisher:
             if p.id == post_id:
                 return p
         return None
+
+    async def link_translation(self, post_id: int, *, lang: str, translation_of: int) -> None:
+        self.translations = getattr(self, "translations", [])
+        self.translations.append(
+            {"post_id": post_id, "lang": lang, "translation_of": translation_of}
+        )
 
     async def ping(self) -> None:
         pass

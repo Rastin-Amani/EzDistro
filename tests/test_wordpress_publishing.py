@@ -323,3 +323,90 @@ def test_publish_draft_mode_skips_indexing():
     run_publish(pb, registry, article["id"], key="draft1")
     jobs = pb.collection("jobs").get_full_list()
     assert all(j["type"] != "index_document" for j in jobs)
+
+
+# ---------------------------------------------------------------------------
+# Multilingual (Polylang): ?lang=, translation linking, hreflang read-back
+# ---------------------------------------------------------------------------
+def test_polylang_lang_query_and_translation_endpoint():
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/translations"):
+            seen["payload"] = json.loads(request.content)
+            return httpx.Response(200, json={"post_id": 5, "lang": "fa"})
+        seen["path"] = request.url.path
+        seen["lang"] = request.url.params.get("lang")
+        return httpx.Response(200, json={"id": 5, "link": "https://s.test/fa/post"})
+
+    pub = WordPressPublisher(
+        base_url="https://s.test", username="u", password="p", transport=transport_for(handler)
+    )
+    asyncio.run(pub.create_post(title="T", html="<p>x</p>", status="publish", slug="t", lang="fa"))
+    asyncio.run(pub.link_translation(5, lang="fa", translation_of=3))
+    assert seen["path"] == "/wp-json/wp/v2/posts"
+    assert seen["lang"] == "fa"
+    assert seen["payload"] == {"post_id": 5, "lang": "fa", "translation_of": 3}
+    asyncio.run(pub.aclose())
+
+
+def test_publish_links_a_translation_and_flags_hreflang(monkeypatch):
+    from app.repositories.articles import ArticleRepo
+    from app.repositories.projects import ProjectSettingsRepo
+
+    pb = FakePocketBase(default_unique_fields())
+    project = make_project(pb)
+    ProjectSettingsRepo(pb).upsert(
+        project["id"],
+        {"multilingual": {"stack": "polylang", "defaultLang": "en", "languages": []}},
+    )
+    source = make_article(pb, project["id"], wp_id=55)
+    variant = make_article(pb, project["id"])
+    ArticleRepo(pb).update(
+        variant["id"], {"wpLang": "fa", "translationOf": source["id"], "status": "approved"}
+    )
+    registry = FakeRegistry()
+    job = JobRepo(pb).create(
+        project=project["id"],
+        type="publish_article",
+        payload={"articleId": variant["id"], "action": "publish"},
+        idempotency_key="publish:multilingual:1",
+    )
+
+    class _Response:
+        status_code = 200
+        text = '<link rel="alternate" hreflang="en" href="https://s.test/post">'
+
+    class _Client:
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url):
+            return _Response()
+
+    monkeypatch.setattr("app.services.publishing_service.httpx.AsyncClient", _Client)
+    monkeypatch.setattr("app.domain.validation.validate_url", lambda url: url)
+
+    asyncio.run(handle_publish_article(make_ctx(pb, registry, job)))
+    assert registry.publisher.created[0]["lang"] == "fa"
+    assert registry.publisher.translations == [
+        {"post_id": registry.publisher.created[0]["id"], "lang": "fa", "translation_of": 55}
+    ]
+    fresh = ArticleRepo(pb).get(variant["id"])
+    assert fresh["hreflangStatus"] == "verified"
+
+
+def test_multilingual_languages_are_capped_at_ten():
+    from app.api.projects import _multilingual_settings
+
+    pairs = ", ".join(f"l{i}-X{i}:x{i}" for i in range(14))
+    parsed = _multilingual_settings("polylang", "en", pairs)
+    assert parsed["stack"] == "polylang"
+    assert len(parsed["languages"]) == 10
+    assert _multilingual_settings("bogus", "", "")["stack"] == "none"

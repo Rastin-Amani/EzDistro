@@ -18,7 +18,10 @@ from __future__ import annotations
 import re
 import time
 import uuid
+from html.parser import HTMLParser
 from typing import Any
+
+import httpx
 
 from app.domain.article_html import slugify
 from app.jobs.context import JobContext
@@ -181,6 +184,17 @@ async def handle_publish_article(ctx: JobContext) -> dict[str, Any]:
         )
         categories = [category_id] if category_id else None
 
+        # Multilingual: one project per locale. Polylang takes the language on
+        # create; translation groups are linked through the mu-plugin.
+        multilingual = ctx.config.settings.get("multilingual") or {}
+        polylang = str(multilingual.get("stack") or "") == "polylang"
+        wp_lang = str(article.get("wpLang") or "").strip() if polylang else ""
+        translation_of = 0
+        source_id = str(article.get("translationOf") or "")
+        if polylang and wp_lang and source_id:
+            source = articles.get(source_id)
+            translation_of = int((source or {}).get("wordpressPostId") or 0)
+
         existing_wp_id = int(article.get("wordpressPostId") or 0)
         if existing_wp_id:
             # Safe publishing: UPDATE the existing post instead of creating a duplicate.
@@ -234,7 +248,18 @@ async def handle_publish_article(ctx: JobContext) -> dict[str, Any]:
                     meta={"ezdistro_article_id": article_id, "ezdistro_request_id": request_id},
                     excerpt=article.get("metaDescription") or "",
                     categories=categories,
+                    lang=wp_lang,
                 )
+                if polylang and wp_lang:
+                    await _link_translation(
+                        ctx,
+                        article=article,
+                        article_id=article_id,
+                        post_id=result.post_id,
+                        lang=wp_lang,
+                        translation_of=translation_of,
+                        publisher=publisher,
+                    )
         if featured_media_id:
             # cover image → WP featured image (drives og:image in the theme)
             await publisher.set_featured_media(result.post_id, featured_media_id)
@@ -246,6 +271,14 @@ async def handle_publish_article(ctx: JobContext) -> dict[str, Any]:
         # published, and "failed" used to also block every later update.
         articles.set_status(article_id, "published" if was_published else "failed")
         raise
+
+    if polylang and wp_lang:
+        await _verify_hreflang(
+            ctx,
+            article_id=article_id,
+            url=str(result.link or article.get("wordpressUrl") or ""),
+            articles=articles,
+        )
 
     runs.mark_published(
         record["id"],
@@ -388,3 +421,90 @@ async def _unpublish(
     )
     ctx.info("wordpress post unpublished (private)", {"postId": wp_id, "requestId": request_id})
     return {"articleId": article_id, "postId": wp_id, "requestId": request_id, "unpublished": True}
+
+
+# ---------------------------------------------------------------------------
+# Multilingual (Polylang)
+# ---------------------------------------------------------------------------
+class _HreflangProbe(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.alternates: list[dict[str, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() != "link":
+            return
+        values = {key.lower(): (value or "") for key, value in attrs}
+        if "alternate" in values.get("rel", "").lower().split() and values.get("hreflang"):
+            self.alternates.append(values)
+
+
+async def _link_translation(
+    ctx: JobContext,
+    *,
+    article: dict[str, Any],
+    article_id: str,
+    post_id: int,
+    lang: str,
+    translation_of: int,
+    publisher: Any,
+) -> None:
+    """Link the new post into the source post's Polylang translation group."""
+    if not translation_of:
+        ArticleRepo(ctx.pb).update(article_id, {"hreflangStatus": "unverifiable"})
+        ctx.warning("translation source has no WordPress post id yet")
+        return
+    linker = getattr(publisher, "link_translation", None)
+    if linker is None:
+        ArticleRepo(ctx.pb).update(article_id, {"hreflangStatus": "unverifiable"})
+        ctx.warning("publisher cannot link translations")
+        return
+    try:
+        await linker(post_id, lang=lang, translation_of=translation_of)
+    except Exception as exc:  # noqa: BLE001 - never fail the article over linking
+        ArticleRepo(ctx.pb).update(article_id, {"hreflangStatus": "unverifiable"})
+        ctx.warning(
+            "translation link failed — install the EzDistro Polylang mu-plugin",
+            {"article": article_id, "error": f"{type(exc).__name__}: {exc}"[:300]},
+        )
+        return
+    ctx.info(
+        "translation linked",
+        {"article": article_id, "lang": lang, "translationOf": translation_of},
+    )
+
+
+async def _verify_hreflang(
+    ctx: JobContext, *, article_id: str, url: str, articles: ArticleRepo
+) -> None:
+    """A language variant is not multilingual until the page advertises hreflang."""
+    from app.domain.validation import UnsafeUrlError, validate_url
+
+    status = "unverifiable"
+    try:
+        validate_url(url)
+    except UnsafeUrlError:
+        url = ""
+    if url:
+        try:
+            async with httpx.AsyncClient(
+                timeout=10.0,
+                headers={"User-Agent": "EzDistro-Hreflang-Verify/1.0"},
+                follow_redirects=True,
+            ) as client:
+                response = await client.get(url)
+            if response.status_code < 400:
+                probe = _HreflangProbe()
+                try:
+                    probe.feed(response.text[:2_000_000])
+                except Exception:  # noqa: BLE001
+                    probe.alternates = []
+                status = "verified" if probe.alternates else "missing"
+        except httpx.HTTPError:
+            status = "unverifiable"
+    articles.update(article_id, {"hreflangStatus": status})
+    if status == "missing":
+        ctx.warning(
+            "published page has no hreflang alternates — check Polylang and the mu-plugin",
+            {"article": article_id, "url": url},
+        )

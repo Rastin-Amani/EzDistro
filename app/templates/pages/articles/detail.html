@@ -135,6 +135,28 @@
                     <span class="truncate text-xs font-medium">{{ ('Meta description') }}</span>
                     <textarea name="meta_description" class="textarea w-full" rows="3" dir="auto">{{ article.metaDescription or '' }}</textarea>
                 </label>
+                {% if multilingual.stack == 'polylang' %}
+                <label class="flex flex-col gap-1 min-w-0">
+                    <span class="truncate text-xs font-medium">{{ ('Polylang language code') }}</span>
+                    <input name="wp_lang" class="input w-full" dir="ltr" value="{{ article.wpLang or '' }}" placeholder="{{ multilingual.defaultLang or 'en' }}" />
+                    <span class="text-xs text-base-content/60">Polylang's code (en, fa, pt_BR), not the locale. Each locale is its own project.</span>
+                </label>
+                <label class="flex flex-col gap-1 min-w-0">
+                    <span class="truncate text-xs font-medium">{{ ('Translation of') }}</span>
+                    <select name="translation_of" class="select w-full">
+                        <option value="">{{ ('Original — no source') }}</option>
+                        {% for candidate in translation_candidates %}
+                        <option value="{{ candidate.id }}" {{ 'selected' if article.translationOf == candidate.id }}>{{ candidate.title }} ({{ candidate.wpLang or '?' }})</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                {% if article.hreflangStatus and article.hreflangStatus != 'unknown' %}
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="badge badge-soft badge-xs {{ article.hreflangStatus|status_badge }}">{{ article.hreflangStatus|status_label }}</span>
+                    <span class="text-base-content/60">hreflang read back from the live page</span>
+                </div>
+                {% endif %}
+                {% endif %}
                 <button type="submit" class="btn btn-primary btn-sm self-end" hx-disabled-elt="this">
                     <span class="loading loading-spinner loading-xs htmx-indicator"></span>
                     {{ ('Save') }}

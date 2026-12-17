@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -181,6 +182,7 @@ class WordPressPublisher:
         meta: dict | None = None,
         excerpt: str = "",
         categories: list[int] | None = None,
+        lang: str = "",
     ) -> PublishResult:
         _validate_status(status)
         body: dict[str, Any] = {
@@ -198,8 +200,13 @@ class WordPressPublisher:
         if meta:
             body["meta"] = {k: v for k, v in meta.items() if isinstance(v, (str, int, float, bool))}
 
+        path = "/wp-json/wp/v2/posts"
+        if lang:
+            # Polylang assigns the language through ?lang= on create.
+            path = f"{path}?lang={quote(lang, safe='')}"
+
         async def _call() -> httpx.Response:
-            return await self._client.post("/wp-json/wp/v2/posts", json=body)
+            return await self._client.post(path, json=body)
 
         response = await with_retry(_call, attempts=3, what="wp.create_post", logger_name="wp")
         raise_for_provider(response, what="wp.create_post")
@@ -223,6 +230,7 @@ class WordPressPublisher:
         meta: dict | None = None,
         excerpt: str | None = None,
         categories: list[int] | None = None,
+        lang: str = "",
     ) -> PublishResult:
         if status is not None:
             _validate_status(status)
@@ -244,8 +252,12 @@ class WordPressPublisher:
         if not body:
             raise PermanentError("wp.update_post: nothing to update")
 
+        path = f"/wp-json/wp/v2/posts/{post_id}"
+        if lang:
+            path = f"{path}?lang={quote(lang, safe='')}"
+
         async def _call() -> httpx.Response:
-            return await self._client.post(f"/wp-json/wp/v2/posts/{post_id}", json=body)
+            return await self._client.post(path, json=body)
 
         response = await with_retry(_call, attempts=3, what="wp.update_post", logger_name="wp")
         raise_for_provider(response, what="wp.update_post")
@@ -257,6 +269,26 @@ class WordPressPublisher:
             link=str(data.get("link") or ""),
             status_code=response.status_code,
         )
+
+    async def link_translation(self, post_id: int, *, lang: str, translation_of: int) -> None:
+        """Link two posts through the bundled Polylang mu-plugin.
+
+        Free Polylang's REST API cannot create the translation group, so the
+        site installs `deploy/ezdistro-translations.php`, which calls
+        `pll_save_post_translations()`. A missing endpoint must be reported,
+        never silently treated as success.
+        """
+        payload = {
+            "post_id": int(post_id),
+            "lang": lang,
+            "translation_of": int(translation_of),
+        }
+        response = await self._client.post("/wp-json/ezdistro/v1/translations", json=payload)
+        if response.status_code == 404:
+            raise PermanentError(
+                "the translation endpoint is missing — install the EzDistro Polylang mu-plugin"
+            )
+        raise_for_provider(response, what="wp.link_translation")
 
     async def ping(self) -> None:
         """Health probe — GET the WP REST index. Raises ProviderError on failure."""
