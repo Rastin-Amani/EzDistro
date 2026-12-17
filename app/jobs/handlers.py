@@ -53,6 +53,7 @@ JOB_TYPES = (
     "parasite_generate_draft",
     "parasite_publish",
     "parasite_tick",
+    "parasite_preflight",
 )
 
 

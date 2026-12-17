@@ -22,6 +22,7 @@ import hashlib
 import hmac
 import json
 import re
+from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urlencode, urlparse
 
@@ -1231,6 +1232,8 @@ def connection_public(integration: dict[str, Any]) -> dict[str, Any]:
         "username": config.get("username") or "",
         "destination": config.get("subreddit") or config.get("publication_id") or "",
         "expiresAt": config.get("token_expires_at") or "",
+        "allowLinkPosts": bool(config.get("allow_link_posts")),
+        "allowAutoPublish": bool(config.get("allow_auto_publish")),
         "capability": capability,
     }
 
@@ -1257,7 +1260,9 @@ def save_connection(
         raise ValueError("Connection not found")
     cfg = dict(existing.get("configuration") or {}) if existing else {}
     for key, value in (configuration or {}).items():
-        if str(value or "").strip():
+        if isinstance(value, bool):
+            cfg[key] = value
+        elif str(value or "").strip():
             cfg[key] = str(value).strip()[:2000]
     incoming = {key: value for key, value in (secrets or {}).items() if str(value or "").strip()}
     existing_secrets: dict[str, Any] = {}
@@ -1469,7 +1474,9 @@ def schedule_piece(
     return DistributionOpportunityRepo(pb).update(opportunity["id"], changes)
 
 
-def _render_for_publish(opportunity: dict[str, Any]) -> tuple[str, list[dict[str, Any]], bool]:
+def _render_for_publish(
+    opportunity: dict[str, Any], *, platform_key: str = "", campaign: str = ""
+) -> tuple[str, list[dict[str, Any]], bool]:
     """Return body + effective links + whether the primary link is unresolved."""
     links = [dict(link) for link in (opportunity.get("links") or [])]
     unresolved_primary = False
@@ -1485,7 +1492,7 @@ def _render_for_publish(opportunity: dict[str, Any]) -> tuple[str, list[dict[str
             except UnsafeUrlError:
                 valid = False
         if valid:
-            link["url"] = url
+            link["url"] = dist.tagged_url(url, platform_key=platform_key, campaign=campaign) or url
             link["resolved"] = True
             link["pending"] = False
             continue
@@ -1497,6 +1504,169 @@ def _render_for_publish(opportunity: dict[str, Any]) -> tuple[str, list[dict[str
             unresolved_primary = True
     body = para.render_body(opportunity.get("draftBody") or "", links)
     return body, links, unresolved_primary
+
+
+class _PublicationProbe(HTMLParser):
+    """Collect anchors, canonical and hreflang links from a live page."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.anchors: list[dict[str, str]] = []
+        self.canonical = ""
+        self.alternates: list[dict[str, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = {key.lower(): (value or "") for key, value in attrs}
+        if tag.lower() == "a" and values.get("href"):
+            self.anchors.append(values)
+        elif tag.lower() == "link":
+            rel = values.get("rel", "").lower().split()
+            if "canonical" in rel and values.get("href"):
+                self.canonical = values["href"]
+            if "alternate" in rel and values.get("hreflang"):
+                self.alternates.append(values)
+
+
+def _identity(url: str) -> str:
+    """Host + path, ignoring scheme, query and a trailing slash."""
+    parsed = urlparse(dist.normalize_url(url))
+    return f"{parsed.netloc.lower()}{parsed.path or '/'}".rstrip("/")
+
+
+async def verify_publication(
+    ctx: Any,
+    *,
+    opportunity: dict[str, Any],
+    platform: dist.Platform,
+    published_url: str,
+    links: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Read the published page back: an anchor is a fact, not an assumption."""
+    repo = DistributionOpportunityRepo(ctx.pb)
+    changes: dict[str, Any] = {
+        "verificationStatus": "unverifiable",
+        "verifiedAt": pb_dt(now_utc()),
+        "observedRel": "",
+        "canonicalUrl": "",
+    }
+    intended = {
+        _identity(str(link.get("url") or ""))
+        for link in links
+        if link.get("include", True) and dist.normalize_url(link.get("url"))
+    }
+    if platform.verification == "none" or not published_url:
+        repo.update(opportunity["id"], changes)
+        return changes
+    try:
+        validate_url(published_url)
+    except UnsafeUrlError:
+        repo.update(opportunity["id"], changes)
+        return changes
+    async with httpx.AsyncClient(
+        timeout=15.0,
+        headers={"User-Agent": "EzDistro-Parasite-Verify/1.0"},
+    ) as client:
+        response = await _get(client, published_url)
+    if response is None or response.status_code >= 400:
+        repo.update(opportunity["id"], changes)
+        return changes
+    probe = _PublicationProbe()
+    try:
+        probe.feed(response.text[:2_000_000])
+    except Exception:  # noqa: BLE001 - malformed HTML must not fail a publish
+        repo.update(opportunity["id"], changes)
+        return changes
+
+    observed_rel = ""
+    found = False
+    for anchor in probe.anchors:
+        if _identity(anchor.get("href", "")) in intended:
+            found = True
+            observed_rel = anchor.get("rel", "")
+            break
+    canonical = probe.canonical
+    if not found and canonical and _identity(canonical) in intended:
+        found = True
+    changes.update(
+        {
+            "verificationStatus": "verified" if found else "unverified",
+            "observedRel": observed_rel[:200],
+            "canonicalUrl": dist.normalize_url(canonical)[:2000],
+        }
+    )
+    repo.update(opportunity["id"], changes)
+    if found:
+        ctx.info("parasite publication verified on the live page")
+    else:
+        ctx.warning(
+            "parasite publication could not be verified on the live page",
+            {"opportunity": opportunity["id"], "url": published_url},
+        )
+    return changes
+
+
+async def run_preflight(ctx: Any) -> dict[str, Any]:
+    """One cheap authenticated call per connected platform; a failure disables it."""
+    checked = 0
+    failed: list[str] = []
+    for integration in connections(ctx.pb, ctx.project_id):
+        platform = dist.platform_for(str(integration.get("provider") or ""))
+        if platform is None or not platform.preflight:
+            continue
+        checked += 1
+        try:
+            result = await adapters.check(
+                platform.key,
+                dict(integration.get("configuration") or {}),
+                connection_secrets(integration),
+            )
+        except Exception as exc:  # noqa: BLE001 - report, never crash the batch
+            result = {"ok": False, "message": f"{type(exc).__name__}: {exc}"[:300]}
+        healthy = bool(result.get("ok"))
+        IntegrationRepo(ctx.pb).mark_health(
+            str(integration["id"]), "healthy" if healthy else "unhealthy", now_utc()
+        )
+        if not healthy:
+            failed.append(platform.name)
+            IntegrationRepo(ctx.pb).set_enabled(str(integration["id"]), False)
+            ctx.warning(
+                f"{platform.name} preflight failed — automatic publishing disabled",
+                {"message": str(result.get("message") or "")[:300]},
+            )
+    for warning in dist.capability_warnings():
+        logger.warning("parasite.api_sunset", warning=warning)
+        ctx.warning(warning)
+    return {"checked": checked, "failed": failed}
+
+
+def queue_preflight(pb: Any, project_id: str, *, key: str = "") -> dict[str, Any] | None:
+    """Queue a preflight unless the same day (or the given key) already ran."""
+    stamp = key or dt.date.today().isoformat()
+    return JobRepo(pb).create(
+        project=project_id,
+        type="parasite_preflight",
+        payload={"trigger": "connect" if key else "daily"},
+        idempotency_key=f"parasite:preflight:{project_id}:{stamp}",
+        max_attempts=2,
+        entity_type="project",
+        entity_id=project_id,
+    )
+
+
+def queue_daily_preflight(pb: Any) -> int:
+    """One daily preflight per project that has a parasite account."""
+    projects = {
+        str(row.get("project") or "")
+        for row in IntegrationRepo(pb).list_all(filter='category="parasite"', fields="project")
+    }
+    created = 0
+    for project_id in sorted(project for project in projects if project):
+        try:
+            queue_preflight(pb, project_id)
+            created += 1
+        except Exception:  # noqa: BLE001 - one project must not stop the rest
+            logger.exception("parasite.preflight.queue_failed", project=project_id)
+    return created
 
 
 async def publish_piece(
@@ -1569,7 +1739,11 @@ async def publish_piece(
             f"{platform.name} cannot publish “{fresh.get('format')}” automatically — use the manual path."
         )
 
-    body, links, unresolved_primary = _render_for_publish(fresh)
+    body, links, unresolved_primary = _render_for_publish(
+        fresh,
+        platform_key=platform.key,
+        campaign=str(fresh.get("campaign") or ""),
+    )
     if not body.strip():
         raise PermanentError("There is no draft to publish.")
     if unresolved_primary:
@@ -1582,6 +1756,41 @@ async def publish_piece(
             },
         )
         raise PermanentError("The primary link page is not published yet — it is a dependency.")
+
+    account_config = dict(account.get("configuration") or {})
+    has_link = any(
+        link.get("include", True) and dist.normalize_url(link.get("url")) for link in links
+    )
+    if platform.link_opt_in and has_link and not bool(account_config.get("allow_link_posts")):
+        raise PermanentError(
+            f"{platform.name} link posts need an explicit opt-in on the account "
+            "(and cost more per post)."
+        )
+    if platform.auto_opt_in and not bool(account_config.get("allow_auto_publish")):
+        raise PermanentError(
+            f"{platform.name} automatic posting is off. Enable it on the account "
+            "only after reading the destination's current rules."
+        )
+    cost = dist.post_cost(platform, has_link=has_link)
+    settings = ProjectSettingsRepo(ctx.pb).get_for_project(ctx.project_id)
+    cap = float((settings.get("distribution") or {}).get("dailyCostCapUsd") or 0)
+    if cap > 0 and cost > 0:
+        today_start = f"{_today()[:10]} 00:00:00.000Z"
+        spent = sum(
+            float(row.get("costUsd") or 0)
+            for row in repo.list_all(
+                filter=(
+                    f'project="{ctx.project_id}" && costUsd>0 && lastAttemptAt>="{today_start}"'
+                )
+            )
+        )
+        if spent + cost > cap:
+            message = (
+                f"Daily cost cap of ${cap:.2f} reached (${spent:.2f} spent today); "
+                f"this post would cost ${cost:.2f}."
+            )
+            repo.update(fresh["id"], {"lastError": message})
+            raise PermanentError(message)
 
     attempts = int(fresh.get("attemptCount") or 0) + 1
     repo.update(
@@ -1619,6 +1828,8 @@ async def publish_piece(
                 "status": "failed",
                 "publishState": "uncertain",
                 "lastError": str(exc)[:8000],
+                "costUsd": cost,
+                "verificationStatus": "unverifiable",
             },
         )
         ctx.error_event(str(exc), {"opportunityId": fresh["id"]})
@@ -1682,7 +1893,16 @@ async def publish_piece(
             "publishedAt": published_at,
             "dependency": "none",
             "lastError": "",
+            "costUsd": cost,
+            "verificationStatus": "unverifiable",
         },
+    )
+    await verify_publication(
+        ctx,
+        opportunity=fresh,
+        platform=platform,
+        published_url=dist.normalize_url(result.url) or str(fresh.get("publishedUrl") or ""),
+        links=links,
     )
     ctx.info(f"parasite piece published to {platform.name}")
     return {
@@ -1795,6 +2015,11 @@ def run_tick(pb: Any) -> int:
                 if opportunity.get("dependency") == "needs_account":
                     # Paused until the account is reconnected or reassigned.
                     continue
+                if automatic and not _account_healthy(pb, opportunity):
+                    # No unattended publishing until a preflight has passed.
+                    # A failed check disables the account, but a freshly
+                    # connected one must not publish before its first check.
+                    continue
                 if destination_ready(opportunity):
                     _queue(
                         pb,
@@ -1842,6 +2067,17 @@ def run_tick(pb: Any) -> int:
             logger.exception("parasite.tick.campaign_failed", campaign_id=campaign.get("id"))
             continue
     return created
+
+
+def _account_healthy(pb: Any, opportunity: dict[str, Any]) -> bool:
+    """Automatic publishing needs a connected account whose preflight passed."""
+    account_id = str(opportunity.get("account") or "")
+    if not account_id:
+        return False
+    account = IntegrationRepo(pb).get(account_id)
+    if not account or not account.get("enabled", True):
+        return False
+    return str(account.get("healthStatus") or "") == "healthy"
 
 
 def destination_ready(opportunity: dict[str, Any]) -> bool:
@@ -1931,6 +2167,10 @@ def _register() -> None:
     @register_job("parasite_tick")
     async def handle_tick(ctx: Any) -> dict[str, Any]:
         return {"queued": run_tick(ctx.pb)}
+
+    @register_job("parasite_preflight")
+    async def handle_preflight(ctx: Any) -> dict[str, Any]:
+        return await run_preflight(ctx)
 
 
 _register()

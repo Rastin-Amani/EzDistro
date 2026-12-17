@@ -15,11 +15,12 @@ backs it up. Nothing here invents first-hand experience, statistics or URLs.
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import re
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 LINK_PLACEHOLDER = "[[LINK]]"
 
@@ -68,6 +69,21 @@ class Platform:
     # Platform hard limit on the rendered body, where one exists (0 = unbounded).
     max_chars: int = 0
     notes: str = ""
+    # Capability metadata: an honest expiry date and the checks a preflight
+    # makes, instead of a "timeless" promise.
+    api_version: str = ""
+    api_sunset: str = ""  # ISO date; logged when within 90 days
+    verified_at: str = ""
+    preflight: str = ""  # adapter key used by the preflight job
+    cost_per_post: float = 0.0
+    cost_per_post_with_link: float = 0.0
+    canonical_support: bool = False
+    verification: str = "none"  # api | public_url | none
+    rate_limit_per_hour: int = 0
+    policy_note: str = ""
+    # A link-bearing post or an automatic publish needs the account to opt in.
+    link_opt_in: bool = False
+    auto_opt_in: bool = False
 
     def as_candidate(self) -> dict[str, Any]:
         return {
@@ -86,6 +102,18 @@ class Platform:
             "auto_formats": list(self.auto_formats),
             "max_chars": self.max_chars,
             "notes": self.notes,
+            "api_version": self.api_version,
+            "api_sunset": self.api_sunset,
+            "verified_at": self.verified_at,
+            "preflight": self.preflight,
+            "cost_per_post": self.cost_per_post,
+            "cost_per_post_with_link": self.cost_per_post_with_link,
+            "canonical_support": self.canonical_support,
+            "verification": self.verification,
+            "rate_limit_per_hour": self.rate_limit_per_hour,
+            "policy_note": self.policy_note,
+            "link_opt_in": self.link_opt_in,
+            "auto_opt_in": self.auto_opt_in,
         }
 
 
@@ -117,6 +145,13 @@ PLATFORMS: tuple[Platform, ...] = (
             "Image/video posts and native articles stay manual — only text and link-card "
             "posts use the Posts API."
         ),
+        api_version="202611",
+        api_sunset="2027-11-30",
+        verified_at="2026-12-09",
+        preflight="linkedin",
+        verification="public_url",
+        rate_limit_per_hour=20,
+        policy_note="Posts API only; native articles stay manual.",
     ),
     Platform(
         key="devto",
@@ -138,6 +173,13 @@ PLATFORMS: tuple[Platform, ...] = (
         auth="api_key",
         auto_formats=("Technical tutorial", "Implementation write-up"),
         notes="Show code, setup and failure modes. Do not invent benchmark numbers.",
+        api_version="v1",
+        verified_at="2026-12-09",
+        preflight="devto",
+        canonical_support=True,
+        verification="public_url",
+        rate_limit_per_hour=10,
+        policy_note="Set the canonical URL to the promoted original page.",
     ),
     Platform(
         key="x",
@@ -157,6 +199,14 @@ PLATFORMS: tuple[Platform, ...] = (
         auto_formats=("Short post",),
         max_chars=280,
         notes="Automatic posting supports single posts, not long threads.",
+        verified_at="2026-12-09",
+        preflight="x",
+        cost_per_post=0.01,
+        cost_per_post_with_link=0.20,
+        verification="public_url",
+        rate_limit_per_hour=60,
+        link_opt_in=True,
+        policy_note="Metered API; a post with a URL costs more and needs explicit opt-in.",
     ),
     Platform(
         key="hashnode",
@@ -174,6 +224,12 @@ PLATFORMS: tuple[Platform, ...] = (
         guidance_url="https://hashnode.com/",
         auth="api_key",
         auto_formats=("Technical article", "Tutorial"),
+        verified_at="2026-12-09",
+        preflight="hashnode",
+        canonical_support=True,
+        verification="public_url",
+        rate_limit_per_hour=10,
+        policy_note="Write API is Pro-gated; preflight fails on 401/402 and disables the account.",
     ),
     Platform(
         key="medium",
@@ -217,6 +273,15 @@ PLATFORMS: tuple[Platform, ...] = (
         auto_formats=("Community post where rules allow",),
         max_chars=40000,
         notes="The recommendation must name the subreddit and the thread's relevance.",
+        verified_at="2026-12-09",
+        preflight="reddit",
+        verification="public_url",
+        rate_limit_per_hour=5,
+        auto_opt_in=True,
+        policy_note=(
+            "Per-subreddit rules; automated posting is a ban risk, so auto-publish "
+            "needs an explicit opt-in on the account."
+        ),
     ),
     Platform(
         key="hackernews",
@@ -465,6 +530,46 @@ def link_snippet(link: dict[str, Any] | None) -> str:
 
 def platform_for(key: str) -> Platform | None:
     return PLATFORM_BY_KEY.get(str(key or "").strip())
+
+
+def capability_warnings(today: dt.date | None = None, *, days: int = 90) -> list[str]:
+    """Platform API versions that are close to their sunset date."""
+    now = today or dt.date.today()
+    warnings: list[str] = []
+    for platform in PLATFORMS:
+        if not platform.api_sunset:
+            continue
+        try:
+            sunset = dt.date.fromisoformat(platform.api_sunset)
+        except ValueError:
+            continue
+        if sunset <= now + dt.timedelta(days=days):
+            warnings.append(
+                f"{platform.name} API {platform.api_version or '?'} sunsets "
+                f"{platform.api_sunset} — bump the version before then."
+            )
+    return warnings
+
+
+def post_cost(platform: Platform, *, has_link: bool) -> float:
+    """The amount a post costs, from the catalog; 0 means no known per-post fee."""
+    if has_link and platform.cost_per_post_with_link:
+        return float(platform.cost_per_post_with_link)
+    return float(platform.cost_per_post or 0.0)
+
+
+def tagged_url(url: str, *, platform_key: str, campaign: str) -> str:
+    """Append parasite UTM parameters; keeps existing query values."""
+    safe = normalize_url(url)
+    if not safe:
+        return ""
+    parts = urlparse(safe)
+    query = parse_qs(parts.query, keep_blank_values=True)
+    query["utm_source"] = [platform_key or "parasite"]
+    query["utm_medium"] = ["parasite"]
+    if campaign:
+        query["utm_campaign"] = [campaign]
+    return urlunparse(parts._replace(query=urlencode(query, doseq=True)))
 
 
 def source_summary(

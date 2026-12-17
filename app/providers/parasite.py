@@ -22,7 +22,7 @@ import httpx
 
 from app.providers.base import PermanentError, ProviderError, TransientError
 
-LINKEDIN_VERSION = "202506"
+LINKEDIN_VERSION = "202611"
 _USER_AGENT = "EzDistroParasite/1.0"
 _MARKDOWN_LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 
@@ -172,7 +172,11 @@ async def _linkedin_check(config: dict[str, Any], secrets: dict[str, Any]) -> di
         async with httpx.AsyncClient(timeout=20.0) as client:
             response = await client.get(
                 "https://api.linkedin.com/v2/userinfo",
-                headers={"Authorization": f"Bearer {token}"},
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    # An unsupported pinned version is the failure this catches.
+                    "LinkedIn-Version": LINKEDIN_VERSION,
+                },
             )
     except httpx.HTTPError as exc:
         return {"ok": False, "message": f"Could not reach LinkedIn: {exc}"}
@@ -196,6 +200,9 @@ async def _devto_publish(
             "body_markdown": post.body,
             "published": True,
             "tags": _tags(post.tags),
+            # DEV's enum: not_disclosed | no_ai | some_ai | fully_autonomous.
+            # The copy is model-written and a human runs the campaign.
+            "ai_disclosure_level": "some_ai",
         }
     }
     if post.url:
@@ -294,11 +301,36 @@ async def _hashnode_check(config: dict[str, Any], secrets: dict[str, Any]) -> di
                 headers={"Authorization": key, "Content-Type": "application/json"},
                 json={"query": "{ me { username } }"},
             )
+            if response.status_code != 200 or (response.json() or {}).get("errors"):
+                return {"ok": False, "message": "Hashnode rejected the token"}
+            # The write API is Pro-gated: `publication` returns FORBIDDEN on a
+            # free plan. Probing it is the only non-destructive entitlement check.
+            publication = str(config.get("publication_id") or "")
+            if publication:
+                probe = await client.post(
+                    "https://gql.hashnode.com",
+                    headers={"Authorization": key, "Content-Type": "application/json"},
+                    json={
+                        "query": "query ($id: ObjectId!) { publication(id: $id) { id } }",
+                        "variables": {"id": publication},
+                    },
+                )
     except httpx.HTTPError as exc:
         return {"ok": False, "message": f"Could not reach Hashnode: {exc}"}
-    if response.status_code == 200 and not (response.json() or {}).get("errors"):
+    if not publication:
+        return {"ok": True, "message": "Token valid — add the publication id to publish"}
+    if (
+        probe.status_code == 200
+        and not (probe.json() or {}).get("errors")
+        and ((probe.json() or {}).get("data") or {}).get("publication")
+    ):
         return {"ok": True, "message": "Connected"}
-    return {"ok": False, "message": "Hashnode rejected the token"}
+    errors = (probe.json() or {}).get("errors") or []
+    message = str(errors[0].get("message") if errors else f"HTTP {probe.status_code}")
+    return {
+        "ok": False,
+        "message": f"Hashnode publication is not writable: {message[:200]} (Pro is required)",
+    }
 
 
 # --------------------------------------------------------------------------- #

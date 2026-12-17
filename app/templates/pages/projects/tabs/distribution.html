@@ -138,6 +138,9 @@
                     <a class="min-w-0 flex-1 truncate text-sm font-medium hover:text-primary" href="/projects/{{ project.id }}/distribution/{{ piece.campaign }}/opportunities/{{ piece.id }}">{{ piece.draftHeadline or piece.headline or piece.platform }}</a>
                     <span class="badge badge-soft badge-neutral badge-xs">{{ piece.platform }}</span>
                     {% if piece.platformAccount %}<span class="text-xs text-base-content/60">{{ piece.platformAccount }}</span>{% endif %}
+                    {% if piece.verificationStatus and piece.verificationStatus != 'unverifiable' %}
+                    <span class="badge badge-soft badge-xs {{ piece.verificationStatus|status_badge }}" title="{{ piece.observedRel or '' }}">{{ piece.verificationStatus|status_label }}</span>
+                    {% endif %}
                     <span class="text-xs tabular-nums text-base-content/60">{{ piece.publishedAt|loc_dt }}</span>
                 </div>
                 {% if piece.publishedUrl %}
@@ -177,6 +180,15 @@
     </section>
 
     {# ── Connections + page map ───────────────────────────────────────── #}
+    {% set broken = parasite_connections|selectattr('health', 'equalto', 'unhealthy')|list %}
+    {% if broken %}
+    <div class="alert alert-warning mb-4 rounded-field text-sm">
+        <span>
+            <strong>{{ broken|map(attribute='platform')|join(', ') }}</strong>
+            {{ ('failed its last preflight. Automatic publishing is disabled for that account; reconnect, fix the endpoint, then test again.') }}
+        </span>
+    </div>
+    {% endif %}
     <div class="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section class="card min-w-0 border border-base-300 bg-base-100">
             <div class="flex items-center justify-between gap-2 border-b border-base-300 px-5 py-3.5">
@@ -201,6 +213,14 @@
                         {% if conn.capability.autoFormats %}Auto-publishes: {{ conn.capability.autoFormats|join(', ') }}{% else %}Manual only for every format{% endif %}
                         {% if conn.capability.manualFormats %} · Manual: {{ conn.capability.manualFormats|join(', ') }}{% endif %}
                     </p>
+                    {% if conn.capability.apiVersion or conn.capability.costPerPostWithLink %}
+                    <p class="mt-0.5 text-xs text-base-content/50">
+                        {% if conn.capability.apiVersion %}API {{ conn.capability.apiVersion }}{% if conn.capability.apiSunset %} · sunset {{ conn.capability.apiSunset }}{% endif %}{% endif %}
+                        {% if conn.capability.costPerPostWithLink %} · ${{ '%.2f'|format(conn.capability.costPerPostWithLink) }} per link post{% elif conn.capability.costPerPost %} · ${{ '%.2f'|format(conn.capability.costPerPost) }} per post{% endif %}
+                        {% if conn.capability.canonicalSupport %} · canonical supported{% endif %}
+                    </p>
+                    {% endif %}
+                    {% if conn.capability.policyNote %}<p class="mt-0.5 text-xs text-base-content/50">{{ conn.capability.policyNote }}</p>{% endif %}
                     <div class="mt-2 flex flex-wrap items-center gap-1.5">
                         {% if conn.auth == 'oauth' %}
                         <a class="btn btn-ghost btn-xs" href="/projects/{{ project.id }}/parasite/connections/{{ conn.id }}/connect">{{ 'Reconnect' if conn.accountUrn else 'Connect' }}</a>
@@ -254,6 +274,18 @@
                                 <span class="mb-1 block text-xs font-medium">Password (blank keeps it)</span>
                                 <input class="input input-sm w-full" type="password" name="password" autocomplete="new-password" />
                             </label>
+                            {% if conn.capability.linkOptIn %}
+                            <label class="flex items-start gap-2 text-xs sm:col-span-2">
+                                <input type="checkbox" class="checkbox checkbox-xs mt-0.5" name="allow_link_posts" value="1" {{ 'checked' if conn.allowLinkPosts }} />
+                                <span>Allow posts that contain a link. {{ conn.platform }} charges more for these, and the daily cost cap still applies.</span>
+                            </label>
+                            {% endif %}
+                            {% if conn.capability.autoOptIn %}
+                            <label class="flex items-start gap-2 text-xs sm:col-span-2">
+                                <input type="checkbox" class="checkbox checkbox-xs mt-0.5" name="allow_auto_publish" value="1" {{ 'checked' if conn.allowAutoPublish }} />
+                                <span>Allow automatic posting from this account. Read the destination's current rules first — automated posting can get an account banned.</span>
+                            </label>
+                            {% endif %}
                             <label class="form-control sm:col-span-2">
                                 <span class="mb-1 block text-xs font-medium">Redirect URL</span>
                                 <input class="input input-sm w-full" name="redirect_uri" value="{{ conn.redirectUri }}" />
@@ -327,6 +359,14 @@
                         <span class="mb-1 block text-xs font-medium">Password (Reddit script app)</span>
                         <input class="input input-sm w-full" type="password" name="password" autocomplete="new-password" />
                     </label>
+                    <label class="flex items-start gap-2 text-xs">
+                        <input type="checkbox" class="checkbox checkbox-xs mt-0.5" name="allow_link_posts" value="1" />
+                        <span>Allow link posts (X only — costs more per post).</span>
+                    </label>
+                    <label class="flex items-start gap-2 text-xs">
+                        <input type="checkbox" class="checkbox checkbox-xs mt-0.5" name="allow_auto_publish" value="1" />
+                        <span>Allow automatic posting (Reddit only — read the subreddit rules first).</span>
+                    </label>
                     <div class="sm:col-span-2 flex justify-end">
                         <button class="btn btn-sm btn-primary" type="submit" hx-disabled-elt="this">Save account</button>
                     </div>
@@ -372,6 +412,12 @@
                         <span class="font-medium">Start Parasite when a new article goes live</span>
                         <span class="mt-0.5 block text-xs text-base-content/60">Creates the campaign in review mode. Nothing is published without your connected account and mode.</span>
                     </span>
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    <span class="font-medium">Daily cost cap (USD)</span>
+                    <input type="number" name="daily_cost_cap" min="0" step="0.01" class="input input-sm w-40"
+                           value="{{ '%.2f'|format(distribution_settings.get('dailyCostCapUsd') or 0) }}" />
+                    <span class="text-xs text-base-content/60">0 = no cap. A publish is refused before sending when today's recorded cost (UTC day) would exceed it. Metered platforms (X) charge more for a link post.</span>
                 </label>
                 <div class="flex justify-end">
                     <button class="btn btn-sm btn-primary" type="submit" hx-disabled-elt="this">Save</button>

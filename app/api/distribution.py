@@ -22,6 +22,7 @@ from app.api.deps import (
     require_project_access,
     require_project_role,
     safe_bool,
+    safe_float,
     safe_str,
 )
 from app.api.errors import hx_error, page_guard
@@ -592,6 +593,7 @@ def distribution_save_settings(
     request: Request,
     project_id: str,
     auto_recommend: str = Form(""),
+    daily_cost_cap: str = Form("0"),
 ):
     require_hx(request)
     require_project_access(request, project_id)
@@ -599,7 +601,10 @@ def distribution_save_settings(
     service.save_distribution_settings(
         request.state.pb,
         project_id,
-        {"autoRecommendOnPublish": safe_bool(auto_recommend)},
+        {
+            "autoRecommendOnPublish": safe_bool(auto_recommend),
+            "dailyCostCapUsd": max(0.0, safe_float(daily_cost_cap, 0.0)),
+        },
     )
     return success_response(
         "Distribution settings saved.",

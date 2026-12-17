@@ -62,8 +62,9 @@ def run_schedule_poll(pb: Any) -> int:
     # Parasite autonomous heartbeat: due pieces publish, stale plans refresh.
     # Idempotency keys make N workers safe.
     try:
-        from app.services.parasite import run_tick
+        from app.services.parasite import queue_daily_preflight, run_tick
 
+        queue_daily_preflight(pb)
         queued = run_tick(pb)
         if queued:
             logger.info("parasite.tick.completed", queued=queued)

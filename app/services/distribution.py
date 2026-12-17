@@ -1101,11 +1101,16 @@ def mark_source_changed(pb: Any, *, article_id: str, project_id: str) -> int:
 def distribution_settings(pb: Any, project_id: str) -> dict[str, Any]:
     settings = ProjectSettingsRepo(pb).get_for_project(project_id)
     value = settings.get("distribution") or {}
-    return {"autoRecommendOnPublish": bool(value.get("autoRecommendOnPublish"))}
+    return {
+        "autoRecommendOnPublish": bool(value.get("autoRecommendOnPublish")),
+        "dailyCostCapUsd": float(value.get("dailyCostCapUsd") or 0),
+    }
 
 
 def save_distribution_settings(pb: Any, project_id: str, data: dict[str, Any]) -> None:
-    ProjectSettingsRepo(pb).upsert(project_id, {"distribution": data})
+    current = distribution_settings(pb, project_id)
+    current.update(data)
+    ProjectSettingsRepo(pb).upsert(project_id, {"distribution": current})
 
 
 def sync_article(ctx: Any, *, article_id: str, event: str = "publish") -> dict[str, Any]:

@@ -347,7 +347,9 @@ def test_automatic_campaign_schedules_new_pieces():
 # Connections + publishing
 # --------------------------------------------------------------------------- #
 def _connect(pb: Any, project: dict[str, Any], platform: str = "linkedin") -> dict[str, Any]:
-    return service.save_connection(
+    from app.repositories.integrations import IntegrationRepo
+
+    conn = service.save_connection(
         pb,
         project_id=project["id"],
         platform_key=platform,
@@ -355,6 +357,10 @@ def _connect(pb: Any, project: dict[str, Any], platform: str = "linkedin") -> di
         configuration={"account_urn": "urn:li:person:abc", "account_name": "Rastin"},
         secrets={"access_token": "secret-token-value", "client_secret": "top-secret"},
     )
+    # A real connect queues a preflight; a passed check is what enables
+    # unattended publishing.
+    IntegrationRepo(pb).mark_health(conn["id"], "healthy", now_utc())
+    return conn
 
 
 def test_connection_secrets_are_encrypted_at_rest():
@@ -758,3 +764,274 @@ def test_linkedin_company_page_asks_for_the_organization_scope():
     )
     assert "w_organization_social" not in personal_url
     assert "w_organization_social" in org_url
+
+
+# --------------------------------------------------------------------------- #
+# Capability metadata, preflight, verification and real cost
+# --------------------------------------------------------------------------- #
+def test_catalog_carries_api_sunset_cost_and_policy_facts():
+    linkedin = dist.platform_for("linkedin")
+    assert linkedin.api_version and linkedin.api_sunset
+    assert linkedin.preflight == "linkedin"
+    assert linkedin.verification in ("api", "public_url", "none")
+    x = dist.platform_for("x")
+    assert x.cost_per_post_with_link > x.cost_per_post
+    assert x.link_opt_in is True
+    reddit = dist.platform_for("reddit")
+    assert reddit.auto_opt_in is True
+    assert all(policy for policy in [linkedin.policy_note, x.policy_note])
+
+
+def test_preflight_disables_a_failing_account(monkeypatch):
+    from app.repositories.integrations import IntegrationRepo
+
+    pb, project, ctx = _setup()
+    conn = _connect(pb, project, platform="devto")
+
+    async def failing(platform, config, secrets):
+        return {"ok": False, "message": "401 unauthorized"}
+
+    monkeypatch.setattr("app.services.parasite.adapters.check", failing)
+    result = __import__("asyncio").run(service.run_preflight(ctx))
+    assert result["failed"] == ["DEV Community"]
+    stored = IntegrationRepo(pb).get(conn["id"])
+    assert stored["healthStatus"] == "unhealthy"
+    assert stored["enabled"] is False
+
+
+def test_x_link_post_needs_explicit_opt_in(monkeypatch):
+    pb, project, ctx = _setup()
+    campaign = _campaign(pb, project)
+    conn = _connect(pb, project, platform="x")
+    conn = service.save_connection(
+        pb,
+        project_id=project["id"],
+        platform_key="x",
+        display_name="My X",
+        configuration={"username": "rastin"},
+        secrets={"api_key": "x-key"},
+    )
+    opportunity = DistributionOpportunityRepo(pb).update(
+        _opportunity(pb, campaign, platform="x", fmt="Short post")["id"],
+        {"account": conn["id"]},
+    )
+    with pytest.raises(PermanentError, match="opt-in"):
+        __import__("asyncio").run(service.publish_piece(ctx, opportunity=opportunity))
+    del conn
+
+
+def test_utm_and_cost_are_recorded_on_publish(monkeypatch):
+    pb, project, ctx = _setup()
+    campaign = _campaign(pb, project)
+    conn = service.save_connection(
+        pb,
+        project_id=project["id"],
+        platform_key="x",
+        display_name="My X",
+        configuration={
+            "username": "rastin",
+            "allow_link_posts": "1",
+            "allow_auto_publish": "1",
+        },
+        secrets={"api_key": "x-key"},
+    )
+    opportunity = DistributionOpportunityRepo(pb).update(
+        _opportunity(pb, campaign, platform="x", fmt="Short post")["id"],
+        {"account": conn["id"]},
+    )
+    seen: dict[str, str] = {}
+
+    async def ok(platform, config, secrets, post):
+        seen["body"] = post.body
+        return __import__("app.providers.parasite", fromlist=["ParasiteResult"]).ParasiteResult(
+            external_id="1", url="https://x.com/rastin/status/1"
+        )
+
+    monkeypatch.setattr("app.services.parasite.adapters.publish", ok)
+    monkeypatch.setattr("app.services.parasite._get", lambda client, url: _no_response())
+    __import__("asyncio").run(service.publish_piece(ctx, opportunity=opportunity))
+    assert "utm_source=x" in seen["body"]
+    assert "utm_medium=parasite" in seen["body"]
+    row = DistributionOpportunityRepo(pb).get(opportunity["id"])
+    assert row["costUsd"] == 0.20
+    assert row["verificationStatus"] == "unverifiable"
+
+
+def test_daily_cost_cap_refuses_before_sending(monkeypatch):
+    pb, project, ctx = _setup()
+    ProjectSettingsRepo(pb).upsert(project["id"], {"distribution": {"dailyCostCapUsd": 0.05}})
+    campaign = _campaign(pb, project)
+    conn = service.save_connection(
+        pb,
+        project_id=project["id"],
+        platform_key="x",
+        display_name="My X",
+        configuration={"allow_link_posts": "1", "allow_auto_publish": "1"},
+        secrets={"api_key": "x-key"},
+    )
+    opportunity = DistributionOpportunityRepo(pb).update(
+        _opportunity(pb, campaign, platform="x", fmt="Short post")["id"],
+        {"account": conn["id"]},
+    )
+    sent = {"called": False}
+
+    async def ok(platform, config, secrets, post):
+        sent["called"] = True
+        raise AssertionError("must not send past the cap")
+
+    monkeypatch.setattr("app.services.parasite.adapters.publish", ok)
+    with pytest.raises(PermanentError, match="cost cap"):
+        __import__("asyncio").run(service.publish_piece(ctx, opportunity=opportunity))
+    assert sent["called"] is False
+    row = DistributionOpportunityRepo(pb).get(opportunity["id"])
+    assert "cost cap" in row["lastError"]
+
+
+def test_verification_reads_back_the_anchor_rel_and_canonical(monkeypatch):
+    pb, project, ctx = _setup()
+    campaign = _campaign(pb, project)
+    conn = _connect(pb, project)
+    opportunity = DistributionOpportunityRepo(pb).update(
+        _opportunity(pb, campaign)["id"], {"account": conn["id"]}
+    )
+
+    async def ok(platform, config, secrets, post):
+        return __import__("app.providers.parasite", fromlist=["ParasiteResult"]).ParasiteResult(
+            external_id="urn:li:share:9", url="https://linkedin.com/feed/update/9"
+        )
+
+    html = (
+        '<html><head><link rel="canonical" href="https://site.test/product"></head>'
+        '<body><a rel="nofollow noopener" '
+        'href="https://site.test/product?utm_source=linkedin&amp;utm_medium=parasite">'
+        "the product</a></body></html>"
+    )
+
+    async def fake_get(client, url):
+        return _FakeResponse(html)
+
+    monkeypatch.setattr("app.services.parasite.adapters.publish", ok)
+    monkeypatch.setattr("app.services.parasite._get", fake_get)
+    __import__("asyncio").run(service.publish_piece(ctx, opportunity=opportunity))
+    row = DistributionOpportunityRepo(pb).get(opportunity["id"])
+    assert row["verificationStatus"] == "verified"
+    assert "nofollow" in row["observedRel"]
+    assert row["canonicalUrl"] == "https://site.test/product"
+
+
+class _FakeResponse:
+    def __init__(self, text: str, status_code: int = 200) -> None:
+        self.text = text
+        self.status_code = status_code
+
+
+async def _no_response():
+    return None
+
+
+def test_api_sunset_warns_only_inside_ninety_days():
+    far = dist.capability_warnings(__import__("datetime").date(2026, 12, 9))
+    # LinkedIn's pinned version expires 2027-11-30 — not yet within 90 days.
+    assert not any("LinkedIn" in warning for warning in far)
+    near = dist.capability_warnings(__import__("datetime").date(2027, 9, 30))
+    assert any("LinkedIn" in warning and "2027-11-30" in warning for warning in near)
+
+
+def test_daily_preflight_is_queued_once_per_project_per_day():
+    pb, project, _ = _setup()
+    _connect(pb, project)
+    assert service.queue_daily_preflight(pb) >= 1
+    first = JobRepo(pb).first(filter=f'project="{project["id"]}" && type="parasite_preflight"')
+    assert first is not None
+    again = service.queue_daily_preflight(pb)
+    rows = JobRepo(pb).list_records(
+        filter=f'project="{project["id"]}" && type="parasite_preflight"', per_page=50
+    )
+    assert again >= 1
+    assert len(rows) == 1  # the same idempotency key, not a new job
+
+
+def test_preflight_registered_and_wired_into_the_scheduler():
+    from app.services import scheduler
+
+    assert "parasite_preflight" in JOB_TYPES
+    source = __import__("inspect").getsource(scheduler)
+    assert "queue_daily_preflight" in source
+
+
+def test_linkedin_adapter_pins_the_catalog_version():
+    from app.providers import parasite as adapters
+
+    assert dist.platform_for("linkedin").api_version == adapters.LINKEDIN_VERSION
+
+
+def test_account_opt_ins_are_booleans_and_can_be_turned_off():
+    from app.repositories.integrations import IntegrationRepo
+
+    pb, project, _ = _setup()
+    conn = service.save_connection(
+        pb,
+        project_id=project["id"],
+        platform_key="x",
+        display_name="My X",
+        configuration={"allow_link_posts": True, "allow_auto_publish": True},
+        secrets={"api_key": "x-key"},
+    )
+    row = service.connection_public(IntegrationRepo(pb).get(conn["id"]))
+    assert row["allowLinkPosts"] is True
+    assert row["capability"]["linkOptIn"] is True
+    service.save_connection(
+        pb,
+        project_id=project["id"],
+        platform_key="x",
+        record_id=conn["id"],
+        configuration={"allow_link_posts": False},
+    )
+    row = service.connection_public(IntegrationRepo(pb).get(conn["id"]))
+    assert row["allowLinkPosts"] is False
+    assert row["allowAutoPublish"] is True  # untouched by an unrelated edit
+
+
+def test_automatic_tick_waits_for_a_healthy_preflight():
+    from app.repositories.integrations import IntegrationRepo
+
+    pb, project, _ = _setup()
+    campaign = _campaign(pb, project, mode="automatic")
+    conn = _connect(pb, project)
+    IntegrationRepo(pb).mark_health(conn["id"], "unknown", now_utc())
+    piece = DistributionOpportunityRepo(pb).update(
+        _opportunity(pb, campaign)["id"],
+        {
+            "account": conn["id"],
+            "status": "scheduled",
+            "publishState": "scheduled",
+            "scheduledAt": pb_dt(now_utc() - dt.timedelta(minutes=5)),
+        },
+    )
+    service.run_tick(pb)
+    jobs = [
+        job for job in pb.collection("jobs").get_full_list() if job["type"] == "parasite_publish"
+    ]
+    assert not any(job["entityId"] == piece["id"] for job in jobs)
+
+    IntegrationRepo(pb).mark_health(conn["id"], "healthy", now_utc())
+    service.run_tick(pb)
+    jobs = [
+        job for job in pb.collection("jobs").get_full_list() if job["type"] == "parasite_publish"
+    ]
+    assert any(job["entityId"] == piece["id"] for job in jobs)
+
+
+def test_parasite_tab_offers_the_explicit_opt_ins():
+    from app.api import projects as P
+    from app.repositories.members import MemberRepo
+    from tests.helpers import call_route, make_req, make_user
+
+    pb, project, _ctx = _setup()
+    MemberRepo(pb).add(project=project["id"], user="u1", role="owner")
+    _connect(pb, project, platform="x")
+    _connect(pb, project, platform="reddit")
+    req = make_req(pb, make_user(), project["id"])
+    body = call_route(P.project_tab, req, project["id"], "distribution").body.decode()
+    assert 'name="allow_link_posts"' in body
+    assert 'name="allow_auto_publish"' in body

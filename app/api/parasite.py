@@ -18,9 +18,11 @@ from app.api.deps import (
     require_hx,
     require_project_access,
     require_project_role,
+    safe_bool,
     safe_str,
 )
 from app.api.errors import hx_error
+from app.domain import distribution as dist
 from app.domain import parasite as para
 from app.repositories.distribution import (
     DistributionCampaignRepo,
@@ -326,12 +328,14 @@ def parasite_connection_save(
     api_key: str = Form(""),
     access_token: str = Form(""),
     password: str = Form(""),
+    allow_link_posts: str = Form(""),
+    allow_auto_publish: str = Form(""),
 ):
     require_hx(request)
     require_project_access(request, project_id)
     require_project_role(request, project_id)
     user = current_user(request) or {}
-    configuration = {
+    configuration: dict[str, Any] = {
         "account_name": safe_str(account_name),
         "account_urn": safe_str(account_urn),
         "publication_id": safe_str(publication_id),
@@ -341,6 +345,12 @@ def parasite_connection_save(
         "redirect_uri": safe_str(redirect_uri),
         "connected_by": str(user.get("id") or ""),
     }
+    platform_obj = dist.platform_for(safe_str(platform))
+    if platform_obj and platform_obj.link_opt_in:
+        # Stored as a real bool: "0" must not read as truthy later.
+        configuration["allow_link_posts"] = safe_bool(allow_link_posts)
+    if platform_obj and platform_obj.auto_opt_in:
+        configuration["allow_auto_publish"] = safe_bool(allow_auto_publish)
     secrets = {
         "client_secret": safe_str(client_secret),
         "api_key": safe_str(api_key),
@@ -360,7 +370,11 @@ def parasite_connection_save(
         )
     except ValueError as exc:
         return error_response(str(exc))
-    return success_response("Connection saved.", extra_events={"refreshDistribution": True})
+    service.queue_preflight(request.state.pb, project_id, key=f"connect:{int(time.time())}")
+    return success_response(
+        "Connection saved; a preflight check is queued.",
+        extra_events={"refreshDistribution": True, "refreshJobs": True},
+    )
 
 
 @router.post("/projects/{project_id}/parasite/connections/{record_id}/test")
@@ -453,4 +467,6 @@ async def parasite_callback(
         )
     except Exception:
         return RedirectResponse(f"{target}&pa=error", status_code=303)
+    if project_id:
+        service.queue_preflight(request.state.pb, project_id, key=f"connect:{int(time.time())}")
     return RedirectResponse(f"{target}&pa=connected", status_code=303)

@@ -354,4 +354,13 @@ def account_capability(platform: Any, account: dict[str, Any] | None) -> dict[st
         "autoFormats": auto_formats if connected else [],
         "manualFormats": [fmt for fmt in formats if fmt not in auto_formats],
         "formats": formats,
+        "apiVersion": getattr(platform, "api_version", ""),
+        "apiSunset": getattr(platform, "api_sunset", ""),
+        "costPerPost": getattr(platform, "cost_per_post", 0.0),
+        "costPerPostWithLink": getattr(platform, "cost_per_post_with_link", 0.0),
+        "canonicalSupport": getattr(platform, "canonical_support", False),
+        "verification": getattr(platform, "verification", "none"),
+        "policyNote": getattr(platform, "policy_note", ""),
+        "linkOptIn": bool(getattr(platform, "link_opt_in", False)),
+        "autoOptIn": bool(getattr(platform, "auto_opt_in", False)),
     }

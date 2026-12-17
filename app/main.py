@@ -47,6 +47,14 @@ templates.env.globals["umami_website_id"] = settings.umami_website_id
 templates.env.globals["umami_domains"] = settings.umami_domains
 warm_templates()
 
+# A platform API version is never "timeless": say when it expires, loudly.
+import structlog  # noqa: E402
+
+from app.domain.distribution import capability_warnings  # noqa: E402
+
+for _warning in capability_warnings():
+    structlog.get_logger("web.startup").warning("parasite.api_sunset", warning=_warning)
+
 
 class _CachedStaticFiles(StaticFiles):
     """StaticFiles plus Cache-Control.
