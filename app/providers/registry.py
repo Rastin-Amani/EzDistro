@@ -45,6 +45,7 @@ CATEGORY_PUBLISHER = "publisher"
 CATEGORY_IMAGE = "image"
 CATEGORY_SERP = "serp"
 CATEGORY_GOOGLE_ADS = "google_ads"
+CATEGORY_SEARCH_CONSOLE = "search_console"
 # Search-engine notification (IndexNow). Not a "credential" connection: the only
 # settings are the site host, a public key and the endpoint.
 CATEGORY_INDEXING = "indexing"
@@ -97,6 +98,7 @@ CATEGORIES = (
     CATEGORY_IMAGE,
     CATEGORY_SERP,
     CATEGORY_GOOGLE_ADS,
+    CATEGORY_SEARCH_CONSOLE,
     CATEGORY_INDEXING,
     CATEGORY_KEYWORD_SOURCE,
 )
@@ -110,6 +112,7 @@ DEFAULT_PROVIDER: dict[str, str] = {
     CATEGORY_IMAGE: "gemini",
     CATEGORY_SERP: "none",
     CATEGORY_GOOGLE_ADS: "google_ads",
+    CATEGORY_SEARCH_CONSOLE: "search_console",
     CATEGORY_INDEXING: "indexnow",
 }
 
@@ -148,6 +151,7 @@ class ProviderRegistry:
         from app.providers.llm.openai_compat import OpenAICompatLLM
         from app.providers.publish.wordpress import WordPressPublisher
         from app.providers.rerank.cohere_compat import CohereCompatReranker
+        from app.providers.search_console_oauth import SearchConsoleOAuthProvider
         from app.providers.serp import NoneSERPProvider, SerperSERPProvider
         from app.providers.vector.qdrant_store import QdrantStore
 
@@ -164,6 +168,7 @@ class ProviderRegistry:
             NoneSERPProvider,
             SerperSERPProvider,
             GoogleAdsOAuthProvider,
+            SearchConsoleOAuthProvider,
             AutocompleteHarvester,
             IndexNowClient,
         ):
@@ -844,6 +849,26 @@ class ProviderRegistry:
             return {
                 "ok": bool(result.get("ok")),
                 "latency_ms": latency_ms,
+                "message": str(result.get("message") or "")[:300],
+                "models": [],
+            }
+        if category == CATEGORY_SEARCH_CONSOLE:
+            from app.services import search_console as sc
+
+            project_id = str(project.get("id") or "")
+            started = time.monotonic()
+            try:
+                result = await sc.test_connection(self._pb, project_id)
+                healthy = True
+            except Exception as exc:  # noqa: BLE001 - surfaced as a failed test
+                result = {"ok": False, "message": str(exc)[:300]}
+                healthy = False
+            self._integrations.mark_health(
+                integration["id"], "healthy" if healthy else "unhealthy", now_utc()
+            )
+            return {
+                "ok": healthy,
+                "latency_ms": int((time.monotonic() - started) * 1000),
                 "message": str(result.get("message") or "")[:300],
                 "models": [],
             }

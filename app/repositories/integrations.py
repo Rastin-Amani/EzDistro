@@ -20,6 +20,7 @@ INTEGRATION_CATEGORIES = (
     "image",
     "serp",
     "google_ads",
+    "search_console",
     "indexing",
     "parasite",
 )

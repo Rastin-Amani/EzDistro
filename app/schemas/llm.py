@@ -117,3 +117,61 @@ class SectionContent(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     html: str = Field(min_length=1)
+
+
+class RefreshSection(BaseModel):
+    """One changed section from a content-refresh proposal.
+
+    `key` matches the outline section key when the section already exists; a
+    new key means a genuinely new section. `html` is sanitized before it can
+    reach the article, never trusted raw.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    key: str = Field(min_length=1, max_length=80)
+    heading: str = Field(default="", max_length=200)
+    html: str = Field(min_length=1, max_length=100_000)
+
+    @field_validator("key", "heading", mode="before")
+    @classmethod
+    def _clean(cls, value: Any) -> Any:
+        return _strip(value)
+
+
+class RefreshProposal(BaseModel):
+    """Strict schema for `content_refresh_system` output.
+
+    `sections` is the only content that may change; `title` and
+    `metaDescription` are optional and only applied when present.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    title: str = Field(default="", max_length=200)
+    metaDescription: str = Field(default="", max_length=500)
+    sections: list[RefreshSection] = Field(default_factory=list, max_length=12)
+    notes: str = Field(default="", max_length=4000)
+
+    @field_validator("title", "metaDescription", "notes", mode="before")
+    @classmethod
+    def _clean(cls, value: Any) -> Any:
+        return _strip(value)
+
+    @classmethod
+    def parse_llm(cls, raw: Any) -> RefreshProposal:
+        if not isinstance(raw, dict):
+            raise ValueError("content refresh must be a JSON object")
+        sections: list[RefreshSection] = []
+        if isinstance(raw.get("sections"), list):
+            for item in raw["sections"]:
+                try:
+                    sections.append(RefreshSection.model_validate(item))
+                except Exception:
+                    continue
+        return cls(
+            title=raw.get("title") or "",
+            metaDescription=raw.get("metaDescription") or raw.get("meta_description") or "",
+            sections=sections,
+            notes=raw.get("notes") or "",
+        )

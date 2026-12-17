@@ -1,0 +1,54 @@
+<div class="flex flex-col gap-3 text-sm">
+    <div class="rounded-field border border-base-300 bg-base-200/40 p-3">
+        <p class="text-xs font-medium">{{ ('Evidence') }}</p>
+        <p class="mt-1 text-xs leading-relaxed text-base-content/70">
+            {{ opportunity.kind|status_label }} · {{ opportunity.severity|status_label }} ·
+            {{ ((opportunity.evidence or {}).get('period') or {}).get('start', '') }}
+            → {{ ((opportunity.evidence or {}).get('period') or {}).get('end', '') }}
+        </p>
+        {% if proposal.notes %}<p class="mt-2 text-xs leading-relaxed">{{ proposal.notes }}</p>{% endif %}
+    </div>
+
+    {% if titleAfter and titleAfter != titleBefore %}
+    <div class="rounded-field border border-base-300 p-3">
+        <p class="text-xs font-medium">{{ ('Title') }}</p>
+        <p class="mt-1 text-xs text-base-content/60 line-through">{{ titleBefore }}</p>
+        <p class="text-sm">{{ titleAfter }}</p>
+    </div>
+    {% endif %}
+
+    {% if metaAfter and metaAfter != metaBefore %}
+    <div class="rounded-field border border-base-300 p-3">
+        <p class="text-xs font-medium">{{ ('Meta description') }}</p>
+        <p class="mt-1 text-xs text-base-content/60 line-through">{{ metaBefore or '—' }}</p>
+        <p class="text-sm">{{ metaAfter }}</p>
+    </div>
+    {% endif %}
+
+    {% for change in changes %}
+    <div class="rounded-field border border-base-300 p-3">
+        <div class="flex flex-wrap items-center gap-2">
+            <p class="text-xs font-medium">{{ change.heading or change.key }}</p>
+            {% if change.isNew %}<span class="badge badge-soft badge-info badge-xs">{{ ('new section') }}</span>
+            {% else %}<span class="badge badge-soft badge-neutral badge-xs">{{ ('changed') }}</span>{% endif %}
+        </div>
+        {% if change.before and not change.isNew %}
+        <p class="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed text-base-content/55 line-through">{{ change.before[:1200] }}</p>
+        {% endif %}
+        <p class="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed">{{ change.after[:2400] }}</p>
+    </div>
+    {% endfor %}
+
+    {% if not changes %}
+    <p class="text-xs text-base-content/60">{{ ('No section changes were proposed.') }}</p>
+    {% endif %}
+
+    <div class="flex justify-end gap-2 border-t border-base-300 pt-3">
+        <form method="dialog"><button class="btn btn-ghost btn-sm">Close</button></form>
+        {% if proposal.appliedAt %}
+        <button class="btn btn-primary btn-sm" hx-post="/projects/{{ project.id }}/opportunities/{{ opportunity.id }}/apply" hx-swap="none">{{ ('Push refresh') }}</button>
+        {% else %}
+        <button class="btn btn-primary btn-sm" hx-post="/projects/{{ project.id }}/opportunities/{{ opportunity.id }}/apply" hx-swap="none">{{ ('Apply & push') }}</button>
+        {% endif %}
+    </div>
+</div>

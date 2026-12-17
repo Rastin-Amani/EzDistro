@@ -182,3 +182,41 @@ def test_integration_health_fragment_swaps_row_badge_out_of_band():
     assert 'id="health-tested-int1"' in html
     assert 'hx-swap-oob="true"' in html
     assert "Healthy" in html
+
+
+def test_opportunities_tab_renders_the_connection_card_and_empty_state():
+    pb, project = _setup()
+    body = _render(pb, project, "opportunities")
+    assert "Search Console" in body
+    assert "Refresh opportunities" in body
+    assert "No open opportunities yet" in body
+
+
+def test_opportunities_tab_renders_a_row_without_a_proposal():
+    from app.repositories.articles import ArticleRepo
+    from app.repositories.search_console import OpportunityRepo
+    from app.repositories.topics import TopicRepo
+
+    pb, project = _setup()
+    topic = TopicRepo(pb).create(project=project["id"], title="T", keyword="k", type="article")
+    article = ArticleRepo(pb).create(project=project["id"], topic_id=topic["id"], title="Live page")
+    ArticleRepo(pb).update(
+        article["id"],
+        {"status": "published", "wordpressUrl": "https://site.test/live"},
+    )
+    OpportunityRepo(pb).create(
+        {
+            "project": project["id"],
+            "article": article["id"],
+            "kind": "query_mismatch",
+            "severity": "medium",
+            "evidence": {"query": "unanswered query", "queryImpressions": 90},
+            "status": "open",
+            "periodStart": "2026-11-01",
+            "periodEnd": "2026-11-28",
+        }
+    )
+    body = _render(pb, project, "opportunities")
+    assert "unanswered query" in body
+    assert "Query mismatch" in body
+    assert "Live page" in body

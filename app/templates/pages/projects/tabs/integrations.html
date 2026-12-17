@@ -71,7 +71,7 @@
                                 <div class="flex items-center justify-end gap-1">
                                     <button type="button" class="btn btn-ghost btn-sm"
                                             data-category="{{ category }}"
-                                            data-payload='{{ {"id": i.id, "category": category, "displayName": i.displayName, "provider": i.provider, "model": i.model or cfg.model or "", "baseUrl": cfg.base_url or "", "username": cfg.username or "", "masked": cfg.masked or "", "clientId": cfg.client_id or "", "redirectUri": cfg.redirect_uri or "", "apiVersion": cfg.api_version or "", "loginCustomerId": cfg.login_customer_id or ""} | tojson }}'
+                                            data-payload='{{ {"id": i.id, "category": category, "displayName": i.displayName, "provider": i.provider, "model": i.model or cfg.model or "", "baseUrl": cfg.base_url or "", "username": cfg.username or "", "masked": cfg.masked or "", "clientId": cfg.client_id or "", "redirectUri": cfg.redirect_uri or "", "apiVersion": cfg.api_version or "", "loginCustomerId": cfg.login_customer_id or "", "property": cfg.property or ""} | tojson }}'
                                             @click="openEditorFrom($event.currentTarget)">{{ ('Edit') }}</button>
                                     <button class="btn btn-primary btn-sm"
                                             hx-post="/projects/{{ project.id }}/integrations/{{ i.id }}/test"
@@ -228,6 +228,31 @@
                         <label class="flex flex-col gap-1 min-w-0">
                             <div class="label px-0 pb-1"><span class="truncate font-medium text-sm">{{ ('Developer token (optional)') }}</span></div>
                             <input type="password" name="developer_token" class="input w-full" dir="ltr" autocomplete="new-password" x-model="form.developer_token" />
+                        </label>
+                        <label class="flex flex-col gap-1 min-w-0">
+                            <div class="label px-0 pb-1"><span class="truncate font-medium text-sm">{{ ('Client secret') }}</span></div>
+                            <input type="password" name="client_secret" class="input w-full" dir="ltr"
+                                   autocomplete="new-password" x-model="form.client_secret"
+                                   placeholder="{{ ('If left empty, the previous value is kept') }}" />
+                        </label>
+                    </div>
+                </template>
+
+                <template x-if="isSearchConsole()">
+                    <div class="flex flex-col gap-3">
+                        <label class="flex flex-col gap-1 min-w-0">
+                            <div class="label px-0 pb-1"><span class="truncate font-medium text-sm">{{ ('Search Console property') }}</span></div>
+                            <input name="property" class="input w-full" dir="ltr" autocomplete="off" x-model="form.property" placeholder="https://example.com/ or sc-domain:example.com" />
+                            <span class="text-xs text-base-content/60 mt-1 leading-relaxed">{{ ('Use the exact property string from Search Console. You can also pick it after connecting on the Opportunities tab.') }}</span>
+                        </label>
+                        <label class="flex flex-col gap-1 min-w-0">
+                            <div class="label px-0 pb-1"><span class="truncate font-medium text-sm">{{ ('Google OAuth client ID') }}</span></div>
+                            <input name="client_id" class="input w-full" dir="ltr" autocomplete="off" x-model="form.client_id" placeholder="1234.apps.googleusercontent.com" />
+                        </label>
+                        <label class="flex flex-col gap-1 min-w-0">
+                            <div class="label px-0 pb-1"><span class="truncate font-medium text-sm">{{ ('Redirect URI') }}</span></div>
+                            <input name="redirect_uri" class="input w-full" dir="ltr" autocomplete="off" x-model="form.redirect_uri" placeholder="https://your-app/integrations/search-console/callback" />
+                            <span class="text-xs text-base-content/60 mt-1">{{ ('Register it exactly at Google. Leave blank to use /integrations/search-console/callback on this domain.') }}</span>
                         </label>
                         <label class="flex flex-col gap-1 min-w-0">
                             <div class="label px-0 pb-1"><span class="truncate font-medium text-sm">{{ ('Client secret') }}</span></div>

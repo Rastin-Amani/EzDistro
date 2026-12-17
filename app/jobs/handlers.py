@@ -29,6 +29,8 @@ JOB_TYPES = (
     "publish_article",
     "notify_search_engines",
     "build_internal_links",
+    "ingest_search_console",
+    "content_refresh",
     "retry_failed_job",
     "plan_article_images",
     "generate_article_image",
@@ -85,6 +87,7 @@ def ensure_registered() -> None:
             return
         # Importing these modules triggers @register_job side effects.
         from app.services import (  # noqa: F401
+            content_refresh,
             distribution,
             image_planning,
             images,
@@ -95,6 +98,7 @@ def ensure_registered() -> None:
             publishing_service,
             research,
             retry_service,
+            search_console_sync,
             search_engines,
             wordpress_sync,
             writing,

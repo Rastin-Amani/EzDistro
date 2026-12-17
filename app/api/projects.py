@@ -110,6 +110,7 @@ TABS = [
     # Writer-first: daily flow opens on Topics, setup lives behind Setup.
     "topics",
     "articles",
+    "opportunities",
     "distribution",
     "images",
     "publishing",
@@ -137,6 +138,7 @@ def integration_categories() -> dict[str, str]:
         "image": ("Image generation (AI Image)"),
         "serp": ("SERP data (optional)"),
         "google_ads": ("Google Ads (keyword research)"),
+        "search_console": ("Search Console (search performance)"),
     }
 
 
@@ -664,6 +666,27 @@ def _tab_context(
         context["q"] = q
     elif tab == "articles":
         context["articles"] = ArticleRepo(pb).list_for_project(project_id, per_page=50)
+    elif tab == "opportunities":
+        from app.api.opportunities import opportunities_tab_context
+
+        try:
+            context.update(opportunities_tab_context(pb, project_id))
+        except Exception:
+            logger.warning(f"opportunities.tab.unavailable project={project_id}", exc_info=True)
+            context.update(
+                {
+                    "opportunity_rows": [],
+                    "opportunity_summary": {"open": 0, "byKind": {}, "bySeverity": {}},
+                    "opportunity_kind_labels": {},
+                    "gsc_connected": False,
+                    "gsc_configured": False,
+                    "gsc_property": "",
+                    "gsc_sites": [],
+                    "gsc_state": {},
+                    "gsc_schedule": None,
+                    "gsc_health": "unknown",
+                }
+            )
     elif tab == "distribution":
         from app.api.distribution import distribution_tab_context, parasite_static_context
 
@@ -1283,6 +1306,7 @@ _SCHEDULE_KINDS = {
     "index": ("Auto-indexing"),
     "write": ("Auto-writing"),
     "publish": ("Auto-publishing"),
+    "search_console": ("Search Console sync"),
 }
 
 
@@ -1361,6 +1385,7 @@ def save_integration(
     api_version: str = Form(""),
     login_customer_id: str = Form(""),
     developer_token: str = Form(""),
+    property: str = Form(""),
 ):
     require_hx(request)
     require_project_access(request, project_id)
@@ -1378,6 +1403,61 @@ def save_integration(
     import json
 
     existing_cfg: dict[str, Any] = (existing.get("configuration") or {}) if existing else {}
+
+    if category == "search_console":
+        # Same pattern as Google Ads, plus the OAuth refresh token: public
+        # fields in `configuration`, secrets encrypted together so a form save
+        # can never drop the token obtained by the OAuth callback.
+        if existing and not client_secret:
+            sc_secrets_enc = existing.get("secretsEnc") or ""
+        else:
+            previous: dict[str, Any] = {}
+            if existing:
+                try:
+                    previous = json.loads(secrets.decrypt(existing.get("secretsEnc") or ""))
+                except Exception:  # noqa: BLE001 - a fresh secret is fine
+                    previous = {}
+            sc_secrets_enc = secrets.encrypt(
+                json.dumps(
+                    {
+                        "client_secret": client_secret,
+                        "refresh_token": previous.get("refresh_token", ""),
+                    },
+                    ensure_ascii=False,
+                )
+            )
+        sc_configuration: dict[str, Any] = {
+            "property": safe_str(property),
+            "client_id": safe_str(client_id),
+            "redirect_uri": safe_str(redirect_uri),
+            "sites": (existing_cfg.get("sites") or []) if existing else [],
+            "masked": existing_cfg.get("masked")
+            if existing and not client_secret
+            else (secrets.mask(client_secret) if client_secret else ""),
+        }
+        sc_payload = {
+            "category": category,
+            "provider": "search_console",
+            "displayName": safe_str(display_name) or "Search Console",
+            "configuration": sc_configuration,
+            "secretsEnc": sc_secrets_enc,
+            "enabled": bool(existing.get("enabled")) if existing else True,
+            "createdBy": user.get("id", ""),
+        }
+        if existing:
+            repo.update(existing["id"], sc_payload)
+        else:
+            repo.create(
+                project=project_id,
+                category=sc_payload["category"],
+                provider=sc_payload["provider"],
+                display_name=sc_payload["displayName"],
+                configuration=sc_payload["configuration"],
+                secrets_enc=sc_payload["secretsEnc"],
+                enabled=sc_payload["enabled"],
+                created_by=sc_payload["createdBy"],
+            )
+        return success_response(("Connection saved"), extra_events={"refreshIntegrations": True})
 
     if category == "google_ads":
         # Google Ads stores the OAuth client: public fields in `configuration`,

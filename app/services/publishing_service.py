@@ -280,6 +280,24 @@ async def handle_publish_article(ctx: JobContext) -> dict[str, Any]:
             articles=articles,
         )
 
+    opportunity_id = str(ctx.payload().get("opportunityId") or "")
+    if opportunity_id:
+        try:
+            from app.services.content_refresh import verify_refresh_after_push
+
+            await verify_refresh_after_push(
+                ctx,
+                opportunity_id=opportunity_id,
+                article=article,
+                post_id=result.post_id,
+                publisher=publisher,
+            )
+        except Exception as exc:
+            ctx.warning(
+                "content refresh read-back verification crashed",
+                {"opportunity": opportunity_id, "error": f"{type(exc).__name__}: {exc}"[:300]},
+            )
+
     runs.mark_published(
         record["id"],
         result.post_id,

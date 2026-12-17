@@ -155,6 +155,25 @@ def _fire_schedule(pb: Any, jobs: JobRepo, projects: ProjectRepo, schedule: dict
             },
             ("article", article["id"]),
         )
+    elif kind == "search_console":
+        from app.services import search_console as sc
+
+        if not sc.connected(pb, project_id):
+            next_run = now_utc() + dt.timedelta(minutes=interval_minutes)
+            ScheduleRepo(pb).mark_run(schedule["id"], next_run)
+            logger.info(
+                "schedule fired without a Search Console connection",
+                schedule_id=schedule["id"],
+                project=project_id,
+            )
+            return False
+        end = dt.date.today() - dt.timedelta(days=3)
+        idempotency_key = f"gsc:ingest:{project_id}:{end.isoformat()}"
+        job_type, payload, entity = (
+            "ingest_search_console",
+            {"trigger": "schedule", "scheduleId": schedule["id"]},
+            ("project", project_id),
+        )
     else:
         logger.warning("schedule with unknown kind skipped", schedule_id=schedule["id"], kind=kind)
         return False

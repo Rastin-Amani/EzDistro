@@ -37,6 +37,7 @@
                     login_customer_id: '',
                     developer_token: '',
                     client_secret: '',
+                    property: '',
                 },
 
                 providersFor(category) {
@@ -66,13 +67,13 @@
                 },
 
                 showBaseUrl() {
-                    if (this.isGoogleAds() || this.form.provider === 'none') return false;
+                    if (this.isGoogleAds() || this.isSearchConsole() || this.form.provider === 'none') return false;
                     if (['publisher', 'vector_store', 'serp'].indexOf(this.form.category) !== -1) return true;
                     return this.requiresModel();
                 },
 
                 showSecret() {
-                    if (this.isGoogleAds() || this.form.provider === 'none') return false;
+                    if (this.isGoogleAds() || this.isSearchConsole() || this.form.provider === 'none') return false;
                     return true;
                 },
 
@@ -131,6 +132,7 @@
                             login_customer_id: payload.loginCustomerId || '',
                             developer_token: '',
                             client_secret: '',
+                            property: payload.property || '',
                         };
                     } else {
                         self.isEdit = false;
@@ -150,6 +152,7 @@
                             login_customer_id: '',
                             developer_token: '',
                             client_secret: '',
+                            property: '',
                         };
                         self.onProviderChange();
                     }
@@ -189,6 +192,10 @@
 
                 isGoogleAds() {
                     return this.form.category === 'google_ads';
+                },
+
+                isSearchConsole() {
+                    return this.form.category === 'search_console';
                 },
                 };
             });
