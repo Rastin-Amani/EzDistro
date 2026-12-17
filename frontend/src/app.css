@@ -1,0 +1,596 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* bits-ui exposes state via data-state; map the shadcn-svelte data-* variants to it */
+@custom-variant data-open (&[data-state="open"]);
+@custom-variant data-closed (&[data-state="closed"]);
+@custom-variant data-checked (&[data-state="checked"]);
+@custom-variant data-unchecked (&[data-state="unchecked"]);
+@custom-variant data-active (&[data-state="active"]);
+@custom-variant data-horizontal (&[data-orientation="horizontal"]);
+@custom-variant data-vertical (&[data-orientation="vertical"]);
+@custom-variant data-disabled (&[data-disabled]);
+@custom-variant data-highlighted (&[data-highlighted]);
+@custom-variant data-selected (&[data-selected]);
+@custom-variant data-placeholder (&[data-placeholder]);
+
+@theme {
+	--font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
+	--font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+	--animate-rise: rise 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+	--animate-fade: fade 0.26s ease-out both;
+	--animate-page-in: page-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+	--animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
+	--animate-shimmer: shimmer 1.2s linear infinite;
+
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+	@keyframes fade {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+	@keyframes page-in {
+		from {
+			opacity: 0;
+			transform: translateY(5px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+	@keyframes pulse-soft {
+		0%,
+		100% {
+			opacity: 1;
+		}
+		50% {
+			opacity: 0.45;
+		}
+	}
+	@keyframes shimmer {
+		from {
+			transform: translateX(-100%);
+		}
+		to {
+			transform: translateX(300%);
+		}
+	}
+}
+
+@theme inline {
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-success: var(--success);
+	--color-success-foreground: var(--success-foreground);
+	--color-warning: var(--warning);
+	--color-warning-foreground: var(--warning-foreground);
+	--color-info: var(--info);
+	--color-info-foreground: var(--info-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-chart-1: var(--chart-1);
+	--color-chart-2: var(--chart-2);
+	--color-chart-3: var(--chart-3);
+	--color-chart-4: var(--chart-4);
+	--color-chart-5: var(--chart-5);
+	--color-sidebar: var(--sidebar);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar-primary: var(--sidebar-primary);
+	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-ring: var(--sidebar-ring);
+
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 2px);
+}
+
+:root {
+	--radius: 0.75rem;
+
+	/* EzDistro light theme — mirrors DaisyUI's ezdistro palette */
+	--background: #ffffff;
+	--foreground: #111113;
+	--card: #ffffff;
+	--card-foreground: #111113;
+	--popover: #ffffff;
+	--popover-foreground: #111113;
+	--primary: #0000ff;
+	--primary-foreground: #ffffff;
+	--secondary: #f6f6f7;
+	--secondary-foreground: #111113;
+	--muted: #f6f6f7;
+	--muted-foreground: #6b6b73;
+	--accent: #eef0ff;
+	--accent-foreground: #111113;
+	--destructive: #c22736;
+	--destructive-foreground: #ffffff;
+	--success: #098551;
+	--success-foreground: #ffffff;
+	--warning: #9a5a00;
+	--warning-foreground: #ffffff;
+	--info: #0000ff;
+	--info-foreground: #ffffff;
+	--border: #e4e4e7;
+	--input: #d8d8de;
+	--ring: #0000ff;
+	--chart-1: #0000ff;
+	--chart-2: #098551;
+	--chart-3: #9a5a00;
+	--chart-4: #71717a;
+	--chart-5: #111113;
+	--sidebar: #ffffff;
+	--sidebar-foreground: #111113;
+	--sidebar-primary: #0000ff;
+	--sidebar-primary-foreground: #ffffff;
+	--sidebar-accent: #f6f6f7;
+	--sidebar-accent-foreground: #111113;
+	--sidebar-border: #e4e4e7;
+	--sidebar-ring: #0000ff;
+
+	--shadow-card: 0 1px 2px rgb(17 17 19 / 0.05), 0 14px 34px -26px rgb(17 17 19 / 0.28);
+	--shadow-raised: 0 2px 4px rgb(17 17 19 / 0.06), 0 22px 44px -26px rgb(17 17 19 / 0.32);
+	--shadow-pop: 0 4px 10px rgb(17 17 19 / 0.07), 0 24px 60px -20px rgb(17 17 19 / 0.22);
+	--card-highlight: rgb(255 255 255 / 0.7);
+	--glow-primary: rgb(0 0 255 / 0.55);
+}
+
+.dark {
+	/* EzDistro dark theme — derived from the light palette (DaisyUI ezdistro-dark) */
+	--background: #1a1b21;
+	--foreground: #e9eaee;
+	--card: #1a1b21;
+	--card-foreground: #e9eaee;
+	--popover: #23252d;
+	--popover-foreground: #e9eaee;
+	--primary: #0000ff;
+	--primary-foreground: #ffffff;
+	--secondary: #23252d;
+	--secondary-foreground: #e9eaee;
+	--muted: #23252d;
+	--muted-foreground: #9b9ca4;
+	--accent: #1f2438;
+	--accent-foreground: #e9eaee;
+	--destructive: #f17b82;
+	--destructive-foreground: #351417;
+	--success: #3fce7d;
+	--success-foreground: #062015;
+	--warning: #e7bd66;
+	--warning-foreground: #2e2410;
+	--info: #0000ff;
+	--info-foreground: #ffffff;
+	--border: #383b47;
+	--input: #444756;
+	--ring: #0000ff;
+	--chart-1: #0000ff;
+	--chart-2: #3fce7d;
+	--chart-3: #e7bd66;
+	--chart-4: #d4d5db;
+	--chart-5: #e9eaee;
+	--sidebar: #1a1b21;
+	--sidebar-foreground: #e9eaee;
+	--sidebar-primary: #0000ff;
+	--sidebar-primary-foreground: #ffffff;
+	--sidebar-accent: #23252d;
+	--sidebar-accent-foreground: #e9eaee;
+	--sidebar-border: #383b47;
+	--sidebar-ring: #0000ff;
+
+	--shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 16px 36px -24px rgb(0 0 0 / 0.75);
+	--shadow-raised: 0 2px 4px rgb(0 0 0 / 0.4), 0 24px 48px -24px rgb(0 0 0 / 0.85);
+	--shadow-pop: 0 4px 12px rgb(0 0 0 / 0.45), 0 28px 64px -18px rgb(0 0 0 / 0.65);
+	--card-highlight: rgb(255 255 255 / 0.04);
+	--glow-primary: rgb(0 0 255 / 0.45);
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/40;
+	}
+
+	html {
+		-webkit-text-size-adjust: 100%;
+		font-optical-sizing: auto;
+		text-rendering: optimizeLegibility;
+		color-scheme: light;
+	}
+
+	html.dark {
+		color-scheme: dark;
+	}
+
+	body {
+		@apply font-sans text-foreground antialiased;
+		font-size: 0.9375rem;
+		line-height: 1.5;
+		letter-spacing: -0.011em;
+		background-color: var(--background);
+	}
+
+	h1,
+	h2 {
+		text-wrap: balance;
+	}
+
+	:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+	}
+
+	summary,
+	[role="button"],
+	[role="menuitem"],
+	[role="tab"] {
+		cursor: pointer;
+	}
+
+	::selection {
+		background: var(--primary);
+		color: var(--primary-foreground);
+	}
+
+	:root {
+		caret-color: var(--primary);
+	}
+
+	button:not(:disabled),
+	[role="button"]:not([aria-disabled="true"]) {
+		cursor: pointer;
+	}
+
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: var(--border) transparent;
+	}
+	*::-webkit-scrollbar {
+		width: 10px;
+		height: 10px;
+	}
+	*::-webkit-scrollbar-thumb {
+		background-color: color-mix(in oklch, var(--border) 80%, transparent);
+		border: 2px solid transparent;
+		background-clip: padding-box;
+		border-radius: 9999px;
+	}
+
+	@media (max-width: 48rem) {
+		html,
+		body {
+			overflow-x: clip;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		*,
+		*::before,
+		*::after {
+			animation-duration: 0.01ms !important;
+			animation-iteration-count: 1 !important;
+			transition-duration: 0.01ms !important;
+			scroll-behavior: auto !important;
+		}
+	}
+}
+
+/* Theme switch cross-fade */
+@media (prefers-reduced-motion: no-preference) {
+	html.theme-switching,
+	html.theme-switching *,
+	html.theme-switching *::before,
+	html.theme-switching *::after {
+		transition:
+			background-color 0.25s ease,
+			border-color 0.25s ease,
+			color 0.25s ease,
+			fill 0.25s ease,
+			stroke 0.25s ease !important;
+	}
+}
+
+/* Hide number input spinners for cleaner compact fields */
+input[type="number"].no-spin::-webkit-outer-spin-button,
+input[type="number"].no-spin::-webkit-inner-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+input[type="number"].no-spin {
+	-moz-appearance: textfield;
+	appearance: textfield;
+}
+
+/* Svelte-sonner surface aligned to the Atlas materials */
+[data-sonner-toaster] [data-sonner-toast] {
+	border-radius: 14px;
+	border-color: var(--border);
+	background: var(--popover);
+	color: var(--popover-foreground);
+	box-shadow: var(--shadow-pop);
+	font-family: var(--font-sans);
+}
+[data-sonner-toaster] [data-sonner-toast][data-type="success"] [data-icon] {
+	color: var(--success);
+}
+[data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-icon] {
+	color: var(--destructive);
+}
+[data-sonner-toaster] [data-sonner-toast][data-type="warning"] [data-icon] {
+	color: var(--warning);
+}
+
+/* Static readable HTML inserted from trusted server-rendered article bodies */
+.article-prose {
+	font-size: 0.95rem;
+	line-height: 1.7;
+	color: var(--foreground);
+	overflow-wrap: anywhere;
+}
+.article-prose > :first-child {
+	margin-top: 0;
+}
+.article-prose h1 {
+	margin: 1.5rem 0 0.75rem;
+	font-size: 1.55rem;
+	font-weight: 800;
+	letter-spacing: -0.025em;
+}
+.article-prose h2 {
+	margin: 1.75rem 0 0.6rem;
+	font-size: 1.25rem;
+	font-weight: 700;
+	letter-spacing: -0.018em;
+}
+.article-prose h3 {
+	margin: 1.25rem 0 0.5rem;
+	font-size: 1rem;
+	font-weight: 700;
+}
+.article-prose p {
+	margin: 0.75rem 0;
+}
+.article-prose ul {
+	margin: 0.75rem 0;
+	padding-inline-start: 1.25rem;
+	list-style: disc;
+}
+.article-prose ol {
+	margin: 0.75rem 0;
+	padding-inline-start: 1.25rem;
+	list-style: decimal;
+}
+.article-prose li {
+	margin: 0.375rem 0;
+}
+.article-prose a {
+	color: var(--primary);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.article-prose strong {
+	font-weight: 600;
+}
+.article-prose blockquote {
+	margin: 1rem 0;
+	padding-inline-start: 1rem;
+	border-inline-start: 2px solid color-mix(in oklch, var(--primary) 45%, transparent);
+	font-style: italic;
+}
+.article-prose img {
+	margin: 1rem 0;
+	max-width: 100%;
+	height: auto;
+	border-radius: 14px;
+}
+.article-prose code {
+	padding: 0.1rem 0.3rem;
+	border-radius: 6px;
+	background: var(--muted);
+	font-family: var(--font-mono);
+	font-size: 0.85em;
+}
+.article-prose table {
+	width: 100%;
+	margin: 0.75rem 0;
+	border-collapse: collapse;
+}
+.article-prose th {
+	text-align: start;
+	font-weight: 600;
+}
+.article-prose td {
+	padding-inline-end: 0.75rem;
+	padding-block: 0.25rem;
+}
+
+/* Utility helpers that encode the EzDistro Atlas vocabulary */
+@utility mono-label {
+	font-family: var(--font-mono);
+	font-size: 0.675rem;
+	font-weight: 500;
+	line-height: 1.45;
+	letter-spacing: 0.095em;
+	text-transform: uppercase;
+}
+
+@utility display-title {
+	font-family: var(--font-sans);
+	font-size: clamp(2.1rem, 1.65rem + 1.9vw, 3.15rem);
+	font-weight: 800;
+	line-height: 0.98;
+	letter-spacing: -0.045em;
+}
+
+@utility tabular-nums {
+	font-variant-numeric: tabular-nums;
+}
+
+@utility surface {
+	border: 1px solid var(--border);
+	border-radius: calc(var(--radius) + 2px);
+	background: var(--card);
+	box-shadow: var(--shadow-card);
+}
+
+@utility card-lift {
+	transition:
+		transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+		box-shadow 180ms ease,
+		border-color 180ms ease;
+}
+.card-lift:hover {
+	transform: translateY(-2px);
+	border-color: color-mix(in oklab, var(--primary) 35%, var(--border));
+	box-shadow: var(--shadow-raised);
+}
+@media (prefers-reduced-motion: reduce) {
+	.card-lift:hover {
+		transform: none;
+	}
+}
+
+@utility field {
+	height: 2.5rem;
+	width: 100%;
+	border: 1px solid var(--input);
+	border-radius: 0.75rem;
+	background: var(--card);
+	padding-inline: 0.8rem;
+	font-size: 0.875rem;
+	color: var(--foreground);
+	transition:
+		border-color 140ms ease,
+		box-shadow 140ms ease,
+		background-color 140ms ease;
+}
+.field:hover {
+	border-color: color-mix(in oklab, var(--input) 55%, var(--foreground));
+}
+.field:focus {
+	outline: none;
+	border-color: var(--ring);
+	box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 22%, transparent);
+}
+.field::placeholder {
+	color: var(--muted-foreground);
+}
+
+@utility press-scale {
+	transition:
+		transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+		box-shadow 160ms ease;
+}
+.press-scale:active:not(:disabled) {
+	transform: scale(0.98);
+}
+
+@utility eyebrow-rule {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+@utility stagger-in {
+	& > * {
+		animation: rise 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+	& > *:nth-child(1) {
+		animation-delay: 0ms;
+	}
+	& > *:nth-child(2) {
+		animation-delay: 50ms;
+	}
+	& > *:nth-child(3) {
+		animation-delay: 100ms;
+	}
+	& > *:nth-child(4) {
+		animation-delay: 150ms;
+	}
+	& > *:nth-child(5) {
+		animation-delay: 200ms;
+	}
+	& > *:nth-child(6) {
+		animation-delay: 250ms;
+	}
+}
+
+/* Subtle crafted textures used on hero / empty panels */
+@utility paper-glow {
+	background-image:
+		radial-gradient(
+			110% 130% at 0% 0%,
+			color-mix(in oklab, var(--primary) 14%, transparent) 0%,
+			transparent 55%
+		),
+		linear-gradient(180deg, var(--card), var(--card));
+}
+
+@utility hairline-grid {
+	background-image:
+		linear-gradient(to right, color-mix(in oklab, var(--foreground) 5%, transparent) 1px, transparent 1px),
+		linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 5%, transparent) 1px, transparent 1px);
+	background-size: 28px 28px;
+}
+
+/* Raw data tables inside cards get a consistent Atlas rhythm */
+@utility data-table {
+	& table {
+		width: 100%;
+		font-size: 0.8125rem;
+	}
+	& thead {
+		border-bottom: 1px solid var(--border);
+		background: color-mix(in oklab, var(--muted) 55%, transparent);
+		color: var(--muted-foreground);
+	}
+	& th {
+		padding: 0.65rem 0.9rem;
+		font-family: var(--font-mono);
+		font-size: 0.65rem;
+		font-weight: 500;
+		letter-spacing: 0.085em;
+		text-transform: uppercase;
+		text-align: start;
+	}
+	& tbody tr {
+		transition: background-color 120ms ease;
+	}
+	& tbody tr:hover {
+		background: color-mix(in oklab, var(--muted) 45%, transparent);
+	}
+	& td {
+		padding: 0.7rem 0.9rem;
+		vertical-align: middle;
+	}
+}
