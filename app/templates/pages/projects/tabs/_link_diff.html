@@ -1,0 +1,54 @@
+{% import 'macros/forms.html' as f %}
+<div class="mt-2 rounded-box border border-base-300 bg-base-200/40 p-3">
+    <div class="mb-2 flex flex-wrap items-center gap-2">
+        <span class="badge badge-sm {{ fix.status|status_badge }}">{{ fix.status|status_label }}</span>
+        <span class="text-xs text-base-content/60">{{ operations|length }} operation(s) · {{ issues|length }} issue(s)</span>
+        {% if fix.beforeHash %}<span class="truncate font-mono text-[0.65rem] text-base-content/50" dir="ltr">{{ fix.beforeHash[:12] }}</span>{% endif %}
+    </div>
+
+    {% if fix.reason %}<p class="mb-2 text-xs leading-relaxed text-base-content/65">{{ fix.reason }}</p>{% endif %}
+
+    {% if missing %}
+    <div class="mb-2 rounded-field border border-warning/40 bg-warning/10 p-2">
+        <p class="text-xs font-semibold text-warning">{{ ('WordPress kept fewer links than planned:') }}</p>
+        <ul class="mt-1 list-disc ps-5 text-xs text-base-content/70">
+            {% for item in missing %}<li><span class="font-mono" dir="ltr">{{ item.href }}</span> — {{ item.anchor }}</li>{% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    {% if diffs %}
+    <div class="mb-2 flex flex-col gap-2">
+        {% for diff in diffs %}
+        <div class="rounded-field border border-base-300 bg-base-100 p-2">
+            <p class="text-[0.65rem] font-mono uppercase tracking-[0.073em] text-base-content/50">{{ ('Paragraph') }} {{ diff.paragraphIndex + 1 }}</p>
+            <p class="mt-1 text-xs leading-relaxed text-base-content/70">{{ diff.before }}</p>
+            {% if diff.after and diff.after != diff.before %}
+            <p class="mt-1 text-xs leading-relaxed text-base-content/70">{{ diff.after }}</p>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if issues %}
+    <details class="mb-2">
+        <summary class="cursor-pointer text-xs font-semibold text-base-content/70">{{ ('Reported issues (not all are auto-fixable)') }}</summary>
+        <ul class="mt-1 flex flex-col gap-1">
+            {% for issue in issues %}
+            <li class="text-xs leading-relaxed">
+                <span class="badge badge-xs badge-ghost">{{ issue.code }}</span>
+                {{ issue.message }}{% if issue.anchor %} <span class="text-base-content/50">“{{ issue.anchor }}”</span>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </details>
+    {% endif %}
+
+    {% if fix.status in ('applied', 'unverified', 'verified') %}
+    <form hx-post="/projects/{{ project.id }}/links/fixes/{{ fix.id }}/rollback" hx-swap="none"
+          hx-confirm="{{ ('Roll back this repair and republish the previous article body?') }}">
+        <button type="submit" class="btn btn-xs btn-ghost text-warning">{{ ('Roll back') }}</button>
+    </form>
+    {% endif %}
+</div>

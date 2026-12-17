@@ -16,6 +16,7 @@ from app.api import (
     images,
     indexing,
     jobs,
+    links,
     logs,
     opportunities,
     parasite,
@@ -45,6 +46,7 @@ templates.env.globals["umami_script_url"] = settings.umami_script_url
 templates.env.globals["umami_website_id"] = settings.umami_website_id
 templates.env.globals["umami_domains"] = settings.umami_domains
 warm_templates()
+
 
 class _CachedStaticFiles(StaticFiles):
     """StaticFiles plus Cache-Control.
@@ -86,6 +88,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.include_router(auth.router)
 app.include_router(dashboard.router)
 app.include_router(projects.router)
+app.include_router(links.router)
 app.include_router(opportunities.router)
 app.include_router(articles.router)
 app.include_router(research.router)

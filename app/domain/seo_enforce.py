@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from app.domain.article_html import build_article_html, slugify
+from app.domain.article_html import build_article_with_links, slugify
 
 
 def enforce_title(title: str, keyword: str) -> str:
@@ -76,8 +76,8 @@ def enforce_article_html(
         first["heading"] = _heading_with_kw(first.get("heading") or "Introduction", kw)
         sections[0] = first
 
-    def _build(intro: str = "") -> str:
-        return build_article_html(
+    def _build(intro: str = "") -> tuple[str, bool]:
+        return build_article_with_links(
             title=fixed_title,
             slug=fixed_slug,
             sections=sections,
@@ -86,10 +86,15 @@ def enforce_article_html(
             sanitize=sanitize,
         )
 
-    html = _build()
+    html, link_needs_review = _build()
     if kw and not _first_paragraph_contains(html, kw):
-        html = _build(_intro_paragraph(kw))
-    return {"title": fixed_title, "slug": fixed_slug, "html": html}
+        html, link_needs_review = _build(_intro_paragraph(kw))
+    return {
+        "title": fixed_title,
+        "slug": fixed_slug,
+        "html": html,
+        "linkNeedsReview": link_needs_review,
+    }
 
 
 def _any_heading_has_kw(sections: list[dict[str, Any]], keyword: str) -> bool:

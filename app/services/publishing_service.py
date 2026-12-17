@@ -280,6 +280,45 @@ async def handle_publish_article(ctx: JobContext) -> dict[str, Any]:
             articles=articles,
         )
 
+    # Link repair write-back verification: a write is not done until it is read
+    # back. A mismatch is recorded on the fix row and must never fail the job.
+    fix_id = str(ctx.payload().get("fixId") or "")
+    if fix_id:
+        try:
+            from app.services.link_repair import verify_fix_after_push
+
+            await verify_fix_after_push(
+                ctx,
+                article=article,
+                fix_id=fix_id,
+                post_id=result.post_id,
+                local_html=html,
+                publisher=publisher,
+            )
+        except Exception as exc:
+            ctx.warning(
+                "link read-back verification crashed",
+                {"fix": fix_id, "error": f"{type(exc).__name__}: {exc}"[:300]},
+            )
+
+    rollback_id = str(ctx.payload().get("rollbackFixId") or "")
+    if rollback_id:
+        try:
+            from app.services.link_repair import verify_rollback_after_push
+
+            await verify_rollback_after_push(
+                ctx,
+                fix_id=rollback_id,
+                post_id=result.post_id,
+                local_html=html,
+                publisher=publisher,
+            )
+        except Exception as exc:
+            ctx.warning(
+                "rollback read-back verification crashed",
+                {"fix": rollback_id, "error": f"{type(exc).__name__}: {exc}"[:300]},
+            )
+
     opportunity_id = str(ctx.payload().get("opportunityId") or "")
     if opportunity_id:
         try:

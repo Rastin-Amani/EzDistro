@@ -25,6 +25,11 @@ _WS_RE = re.compile(r"[ \t]+")
 _BLANK_RE = re.compile(r"\n{3,}")
 _LEADING_HEADING_RE = re.compile(r"^\s*<h([1-6])[^>]*>(.*?)</h\1>", re.IGNORECASE | re.DOTALL)
 _H2_RE = re.compile(r"(<h2[^>]*>)(.*?)(</h2>)", re.IGNORECASE | re.DOTALL)
+_RELATED_BLOCK_RE = re.compile(
+    r"\s*<h2[^>]*>\s*Related\s*</h2>\s*<ul>(.*?)</ul>\s*$",
+    re.IGNORECASE | re.DOTALL,
+)
+_HREF_RE = re.compile(r'href="([^"]+)"', re.IGNORECASE)
 
 
 def slugify(text: str, fallback: str = "post") -> str:
@@ -111,6 +116,35 @@ def build_article_html(
     section HTML sanitized when each section completed) should pass False to
     avoid re-sanitizing trusted data.
     """
+    html, _needs_review = build_article_with_links(
+        title=title,
+        slug=slug,
+        sections=sections,
+        internal_links=internal_links,
+        intro_paragraph=intro_paragraph,
+        sanitize=sanitize,
+    )
+    return html
+
+
+def build_article_with_links(
+    *,
+    title: str,
+    slug: str = "",
+    sections: list[dict[str, str]],
+    internal_links: list[dict[str, str]] | None = None,
+    intro_paragraph: str = "",
+    sanitize: bool = True,
+) -> tuple[str, bool]:
+    """Assemble the article and place outline links inside existing sentences.
+
+    The old assembler always appended a dump of every outline link under
+    ``<h2>Related</h2>``; Google treats those as boilerplate and readers skip
+    them. Links are now placed by the same deterministic planner the repair
+    job uses. A link whose sentence does not exist cannot be placed without
+    inventing prose, so at most three leftovers stay in a trailing list and the
+    article is flagged for review instead of pretending it succeeded.
+    """
     parts: list[str] = []
     parts.append(f"<h1>{_escape(title)}</h1>")
     if intro_paragraph and intro_paragraph.strip():
@@ -134,16 +168,77 @@ def build_article_html(
         parts.append(f"<h2>{_escape(heading)}</h2>")
         parts.append(content)
 
-    links = _valid_internal_links(internal_links or [])
-    if links:
-        parts.append("<h2>Related</h2>")
-        items = "".join(
-            f'<li><a href="{_escape(link["url"])}" target="_blank" rel="noopener">{_escape(link["anchor_text"] or link["title"])}</a></li>'
-            for link in links
-        )
-        parts.append(f"<ul>{items}</ul>")
+    html = _dedupe_h2("\n".join(parts))
+    return place_internal_links(html, internal_links or [])
 
-    return _dedupe_h2("\n".join(parts))
+
+def place_internal_links(html: str, internal_links: list[dict[str, str]]) -> tuple[str, bool]:
+    """Place outline links inline; demote at most three leftovers + flag review."""
+    from app.domain.link_audit import LinkTarget, normalize_href
+    from app.domain.link_repair import apply_repairs, plan_repairs
+
+    links = _valid_internal_links(internal_links)
+    if not html or not links:
+        return html, False
+
+    target_hrefs = {normalize_href(link["url"]) for link in links}
+    # A second placement pass (assemble → QA repair) must not stack a second
+    # Related block; strip the one this function previously appended.
+    html = _strip_own_related(html, target_hrefs)
+
+    targets = [
+        LinkTarget(
+            url=link["url"],
+            title=link["title"],
+            keyword=link.get("anchor_text") or link["title"],
+        )
+        for link in links
+    ]
+    plan = plan_repairs(html, targets, targets)
+    placed = apply_repairs(html, plan) if plan.operations else html
+    placed_hrefs = {normalize_href(target.url) for target in targets}
+
+    from app.domain.link_audit import audit
+
+    after = audit(placed, inventory=targets)
+    inline = {
+        normalize_href(anchor.href)
+        for anchor in after.anchors
+        if anchor.paragraph_index >= 0 and not anchor.in_related
+    }
+    leftovers = [
+        link
+        for link in links
+        if normalize_href(link["url"]) in placed_hrefs and normalize_href(link["url"]) not in inline
+    ]
+    if not leftovers:
+        return placed, False
+
+    keep = leftovers[:3]
+    items = "".join(
+        f'<li><a href="{_escape(link["url"])}" target="_blank" rel="noopener">'
+        f"{_escape(link.get('anchor_text') or link['title'])}</a></li>"
+        for link in keep
+    )
+    placed = f"{placed}\n<h2>Related</h2>\n<ul>{items}</ul>"
+    return placed, True
+
+
+def _strip_own_related(html: str, target_hrefs: set[str]) -> str:
+    """Remove only the trailing Related block this assembler created.
+
+    It is ours when every anchor targets a planned link; a genuine Related
+    section pointing at other articles is left alone.
+    """
+    from app.domain.link_audit import normalize_href
+
+    match = _RELATED_BLOCK_RE.search(html)
+    if not match:
+        return html
+    hrefs = {normalize_href(value) for value in _HREF_RE.findall(match.group(1))}
+    if hrefs and hrefs <= target_hrefs:
+        return html[: match.start()]
+    return html
 
 
 def _heading_key(text: str) -> str:

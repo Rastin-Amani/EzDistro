@@ -1,0 +1,219 @@
+{% import 'macros/forms.html' as f %}
+{{ f.section_head(('Internal links'), ('Contextual internal links in the body text. A link in a trailing Related list is not a contextual link.')) }}
+
+<div id="links-tab">
+
+<div class="hidden"
+     hx-get="/projects/{{ project.id }}/tabs/links"
+     hx-trigger="refreshLinks from:body"
+     hx-target="#links-tab"
+     hx-select="#links-tab"
+     hx-swap="outerHTML"></div>
+
+{# ── Summary ─────────────────────────────────────────────────────────── #}
+<section class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    {% set cards = [
+        ('Published', link_summary.published or 0, ''),
+        ('Audited', link_summary.audited or 0, ''),
+        ('Contextual coverage', (link_summary.coveragePct or 0) ~ '%', ''),
+        ('Related-only links', link_summary.related or 0, ''),
+        ('Dead links', link_summary.dead or 0, link_summary.dead and 'text-error' or ''),
+        ('Unverified writes', link_summary.unverified or 0, link_summary.unverified and 'text-warning' or ''),
+    ] %}
+    {% for label, value, tone in cards %}
+    <div class="card border border-base-300 bg-base-100 min-w-0">
+        <div class="p-4">
+            <p class="font-mono text-[0.65rem] uppercase tracking-[0.073em] text-base-content/60">{{ label }}</p>
+            <p class="mt-1 text-2xl font-extrabold tabular-nums {{ tone }}">{{ value }}</p>
+        </div>
+    </div>
+    {% endfor %}
+</section>
+
+{# ── Actions ─────────────────────────────────────────────────────────── #}
+<section class="mb-4 card border border-base-300 bg-base-100 min-w-0">
+    <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div class="flex flex-wrap items-center gap-2">
+            <form hx-post="/projects/{{ project.id }}/links/audit" hx-swap="none" hx-disabled-elt="find button">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <span class="loading loading-spinner loading-xs htmx-indicator"></span>
+                    {{ ('Audit published articles') }}
+                </button>
+            </form>
+            <form hx-post="/projects/{{ project.id }}/links/audit" hx-swap="none" hx-disabled-elt="find button">
+                <input type="hidden" name="http_check" value="1" />
+                <button type="submit" class="btn btn-ghost btn-sm">{{ ('Audit + confirm 404s') }}</button>
+            </form>
+            <form hx-post="/projects/{{ project.id }}/links/repair" hx-swap="none" hx-disabled-elt="find button">
+                <button type="submit" class="btn btn-ghost btn-sm">{{ ('Apply planned fixes') }}</button>
+            </form>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            {% for value, label in [('', ('All')), ('issues', ('With issues')), ('unverified', ('Unverified')), ('stale', ('Stale audit'))] %}
+            <a href="/projects/{{ project.id }}?tab=links&status={{ value }}"
+               class="btn btn-xs {{ 'btn-primary' if link_filter == value else 'btn-ghost' }}"
+               hx-get="/projects/{{ project.id }}/tabs/links?status={{ value }}"
+               hx-target="#tab-content"
+               hx-push-url="?tab=links&status={{ value }}">{{ label }}</a>
+            {% endfor %}
+        </div>
+    </div>
+    <p class="border-t border-base-300 px-4 py-2.5 text-xs leading-relaxed text-base-content/60">
+        {{ ('A fix is only marked verified after WordPress returns the page and the new links are actually in it. Deterministic fixes (dead, duplicate, heading, over-density) are text-preserving; anything needing new prose is left for review.') }}
+    </p>
+</section>
+
+{# ── Bulk bar (mirrors the topics table: comma-separated article ids) ── #}
+<div class="mb-3 flex items-center gap-2 rounded-field border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-medium text-primary"
+     id="bulk-bar" hidden>
+    <span id="bulk-count">0</span> {{ ('selected —') }}
+    <button type="button" class="btn btn-primary btn-xs" data-bulk="audit">{{ ('Audit') }}</button>
+    <button type="button" class="btn btn-ghost btn-xs" data-bulk="repair">{{ ('Apply planned fixes') }}</button>
+</div>
+<form id="bulk-audit" hx-post="/projects/{{ project.id }}/links/audit" hx-swap="none" class="hidden">
+    <input type="hidden" name="article_ids" id="bulk-audit-ids" />
+</form>
+<form id="bulk-repair" hx-post="/projects/{{ project.id }}/links/repair" hx-swap="none" class="hidden">
+    <input type="hidden" name="article_ids" id="bulk-repair-ids" />
+</form>
+
+{# ── Fixes needing attention ─────────────────────────────────────────── #}
+{% if link_fixes %}
+<section class="mb-4 card border border-base-300 bg-base-100 min-w-0">
+    <div class="border-b border-base-300 px-4 py-3">
+        <h3 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">{{ ('Fixes needing attention') }}</h3>
+    </div>
+    <ul class="divide-y divide-base-300">
+        {% for fix in link_fixes %}
+        <li class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+            <div class="min-w-0">
+                <a href="/projects/{{ project.id }}/links/fixes/{{ fix.id }}"
+                   hx-get="/projects/{{ project.id }}/links/fixes/{{ fix.id }}"
+                   hx-target="#link-fix-{{ fix.id }}" hx-swap="innerHTML"
+                   class="text-sm font-medium link link-hover">{{ fix.id }}</a>
+                <span class="ms-2 badge badge-sm {{ fix.status|status_badge }}">{{ fix.status|status_label }}</span>
+                {% if fix.reason %}<p class="mt-0.5 max-w-xl truncate text-xs text-base-content/60">{{ fix.reason }}</p>{% endif %}
+            </div>
+            {% if fix.status == 'planned' %}
+            <form hx-post="/projects/{{ project.id }}/links/repair" hx-swap="none">
+                <input type="hidden" name="fix_ids" value="{{ fix.id }}" />
+                <button type="submit" class="btn btn-xs btn-primary">{{ ('Apply') }}</button>
+            </form>
+            {% endif %}
+            <div id="link-fix-{{ fix.id }}" class="w-full"></div>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+{# ── Per-article table ───────────────────────────────────────────────── #}
+<section class="card border border-base-300 bg-base-100 min-w-0">
+    <div class="border-b border-base-300 px-4 py-3">
+        <h3 class="font-mono text-[0.7rem] font-normal uppercase tracking-[0.073em] text-base-content/60">{{ ('Published articles') }}</h3>
+    </div>
+    {% if link_rows %}
+    <div class="overflow-x-auto">
+        <table class="table table-sm">
+            <thead>
+                <tr class="text-[0.7rem] uppercase tracking-[0.073em] text-base-content/60">
+                    <th class="w-8"><input type="checkbox" class="checkbox checkbox-sm" id="link-check-all" aria-label="{{ ('Select all articles') }}" /></th>
+                    <th>{{ ('Article') }}</th>
+                    <th class="text-end">{{ ('Inline') }}</th>
+                    <th class="text-end">{{ ('Related-only') }}</th>
+                    <th class="text-end">{{ ('Dead') }}</th>
+                    <th class="text-end">{{ ('Issues') }}</th>
+                    <th>{{ ('Latest fix') }}</th>
+                    <th>{{ ('Audited') }}</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in link_rows %}
+                <tr>
+                    <td><input type="checkbox" class="checkbox checkbox-sm article-check" value="{{ row.id }}" aria-label="{{ ('Select article') }}" /></td>
+                    <td class="max-w-64">
+                        <p class="truncate font-medium">{{ row.title or row.slug or row.id }}</p>
+                        {% if row.wordpressUrl %}
+                        <a href="{{ row.wordpressUrl }}" target="_blank" rel="noopener" dir="ltr" class="block truncate text-xs link text-base-content/60">{{ row.wordpressUrl }}</a>
+                        {% endif %}
+                    </td>
+                    <td class="text-end tabular-nums">{{ row.inlineLinks }}</td>
+                    <td class="text-end tabular-nums">{{ row.relatedLinks }}</td>
+                    <td class="text-end tabular-nums">
+                        {% if row.deadLinks %}<span class="badge badge-sm badge-error">{{ row.deadLinks }}</span>{% else %}0{% endif %}
+                    </td>
+                    <td class="text-end tabular-nums">
+                        {% if row.issueCount %}
+                        <span class="badge badge-sm badge-warning">{{ row.issueCount }}</span>
+                        {% else %}0{% endif %}
+                    </td>
+                    <td>
+                        {% if row.fixStatus %}
+                        <span class="badge badge-sm {{ row.fixStatus|status_badge }}">{{ row.fixStatus|status_label }}</span>
+                        {% if row.needsReview %}<span class="badge badge-sm badge-ghost ms-1">{{ ('review') }}</span>{% endif %}
+                        {% else %}<span class="text-xs text-base-content/50">—</span>{% endif %}
+                    </td>
+                    <td class="whitespace-nowrap text-xs text-base-content/60">{{ row.linkAuditedAt|loc_dt if row.linkAuditedAt else '—' }}</td>
+                    <td class="text-end">
+                        <div class="flex justify-end gap-1">
+                            {% if row.latestFix %}
+                            <button class="btn btn-ghost btn-xs"
+                                    hx-get="/projects/{{ project.id }}/links/fixes/{{ row.latestFix.id }}"
+                                    hx-target="#fix-row-{{ row.id }}" hx-swap="innerHTML">{{ ('Details') }}</button>
+                            {% endif %}
+                            <form hx-post="/projects/{{ project.id }}/links/audit" hx-swap="none">
+                                <input type="hidden" name="article_ids" value="{{ row.id }}" />
+                                <button type="submit" class="btn btn-ghost btn-xs">{{ ('Re-audit') }}</button>
+                            </form>
+                        </div>
+                        <div id="fix-row-{{ row.id }}" class="max-w-md"></div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="flex flex-col items-center gap-3 px-5 py-10 text-center">
+        <p class="text-sm text-base-content/60">{{ ('No published articles to audit yet.') }}</p>
+        <p class="max-w-sm text-xs text-base-content/50">{{ ('Links are audited after an article is published on WordPress.') }}</p>
+    </div>
+    {% endif %}
+</section>
+
+<script>
+    (function () {
+        var checks = document.querySelectorAll('.article-check');
+        var all = document.getElementById('link-check-all');
+        var bar = document.getElementById('bulk-bar');
+        var count = document.getElementById('bulk-count');
+        function selected() {
+            return Array.from(checks).filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+        }
+        function update() {
+            var chosen = selected();
+            count.textContent = chosen.length;
+            bar.hidden = chosen.length === 0;
+            if (all) all.checked = checks.length > 0 && chosen.length === checks.length;
+        }
+        if (all) all.addEventListener('change', function () {
+            checks.forEach(function (c) { c.checked = all.checked; });
+            update();
+        });
+        checks.forEach(function (c) { c.addEventListener('change', update); });
+        document.querySelectorAll('[data-bulk]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var chosen = selected();
+                if (!chosen.length) return;
+                var kind = btn.dataset.bulk;
+                if (kind === 'repair' && !window.confirm('{{ ('Apply the planned link fixes to the selected articles? A revision is saved first.') }}')) return;
+                document.getElementById('bulk-' + kind + '-ids').value = chosen.join(',');
+                document.getElementById('bulk-' + kind).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+            });
+        });
+        update();
+    })();
+</script>
+
+</div>

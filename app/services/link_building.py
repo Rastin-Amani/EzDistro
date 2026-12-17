@@ -87,29 +87,10 @@ def _as_int(value: Any) -> int:
 
 
 def _link_phrases(keyword: str, title: str) -> list[str]:
-    """Anchors to look for, most specific first.
+    """Anchors to look for, most specific first (shared with audit/repair)."""
+    from app.domain.link_audit import link_phrases
 
-    A long-tail keyword ("how to automate content creation with ai") almost
-    never appears verbatim in another article, so matching only the full keyword
-    and title is why most inbound-link jobs linked nothing. The keyword's word
-    runs still appear ("automate content creation"), so those are tried too —
-    longest run first, and never a run shorter than 8 characters.
-    """
-    from app.domain.keywords import content_tokens
-
-    bases = [keyword, title.split("|", 1)[-1] if "|" in title else title]
-    phrases: list[str] = []
-    for base in bases:
-        base = (base or "").strip()
-        if base and base not in phrases:
-            phrases.append(base)
-        words = content_tokens(base)
-        for size in (4, 3, 2):
-            for start in range(len(words) - size + 1):
-                phrase = " ".join(words[start : start + size])
-                if len(phrase) >= 8 and phrase not in phrases:
-                    phrases.append(phrase)
-    return phrases
+    return link_phrases(keyword, title)
 
 
 @register_job("build_internal_links")

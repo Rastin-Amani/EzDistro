@@ -163,6 +163,15 @@ class ArticleRepo(BaseRepo):
         """Persist the validated image plan (immutable snapshot per version)."""
         return self.update(article_id, {"imagePlan": plan, "imagePlanVersion": version})
 
+    def set_link_audit(self, article_id: str, issue_count: int) -> dict[str, Any]:
+        """Record the cheap list-page summary from the link audit."""
+        from app.repositories.jobs import now_utc, pb_dt
+
+        return self.update(
+            article_id,
+            {"linkAuditedAt": pb_dt(now_utc()), "linkIssueCount": max(0, int(issue_count))},
+        )
+
 
 class SectionRepo(BaseRepo):
     collection = "article_sections"

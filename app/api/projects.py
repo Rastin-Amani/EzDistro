@@ -110,6 +110,7 @@ TABS = [
     # Writer-first: daily flow opens on Topics, setup lives behind Setup.
     "topics",
     "articles",
+    "links",
     "opportunities",
     "distribution",
     "images",
@@ -666,6 +667,21 @@ def _tab_context(
         context["q"] = q
     elif tab == "articles":
         context["articles"] = ArticleRepo(pb).list_for_project(project_id, per_page=50)
+    elif tab == "links":
+        from app.api.links import links_tab_context
+
+        try:
+            context.update(links_tab_context(pb, project_id, filter=status))
+        except Exception:
+            logger.warning(f"links.tab.unavailable project={project_id}", exc_info=True)
+            context.update(
+                {
+                    "link_rows": [],
+                    "link_summary": {},
+                    "link_filter": "",
+                    "link_fixes": [],
+                }
+            )
     elif tab == "opportunities":
         from app.api.opportunities import opportunities_tab_context
 

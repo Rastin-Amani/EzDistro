@@ -454,21 +454,7 @@ async def handle_assemble_article(ctx: JobContext) -> dict[str, Any]:
     html = enforced["html"]
     fixed_title = enforced["title"]
     fixed_slug = enforced["slug"]
-
-    # Brand/product footer: when the project analysed its landing page, close
-    # every article with a short factual "About" note. Placed before the
-    # trailing Related list so the links stay last.
-    from app.domain.product_profile import product_footer_html
-
-    footer = product_footer_html(
-        ctx.config.settings.get("productProfile"),
-        ctx.config.settings.get("landingPageUrl") or "",
-    )
-    if footer:
-        if "<h2>Related</h2>" in html:
-            html = html.replace("<h2>Related</h2>", f"{footer}\n<h2>Related</h2>", 1)
-        else:
-            html = f"{html}\n{footer}"
+    link_needs_review = bool(enforced.get("linkNeedsReview"))
 
     # Metadata stage (multilingual-engine pipeline): LLM-generated final
     # metadata. Skipped when metadata_user is unconfigured; falls back to the
@@ -537,7 +523,37 @@ async def handle_assemble_article(ctx: JobContext) -> dict[str, Any]:
         meta_description,
         html,
     )
-    articles.set_validation(article_id, {**report.to_dict(), "qa": qa_info})
+    # Re-apply placement after QA/repair: regenerating or repairing a section
+    # must not silently drop the internal links that were promised. One
+    # function, two call sites — no parallel logic.
+    from app.domain.article_html import place_internal_links
+
+    html, links_after_qa = place_internal_links(html, _collect_links(outline))
+    link_needs_review = link_needs_review or links_after_qa
+
+    # Brand/product footer: when the project analysed its landing page, close
+    # every article with a short factual "About" note. Placed before the
+    # trailing Related list so the links stay last.
+    from app.domain.product_profile import product_footer_html
+
+    footer = product_footer_html(
+        ctx.config.settings.get("productProfile"),
+        ctx.config.settings.get("landingPageUrl") or "",
+    )
+    if footer:
+        if "<h2>Related</h2>" in html:
+            html = html.replace("<h2>Related</h2>", f"{footer}\n<h2>Related</h2>", 1)
+        else:
+            html = f"{html}\n{footer}"
+
+    articles.set_validation(
+        article_id,
+        {
+            **report.to_dict(),
+            "qa": qa_info,
+            "links": {"needsReview": link_needs_review},
+        },
+    )
 
     score = seo_score(
         title=fixed_title,
