@@ -217,7 +217,9 @@ class BaseRepo:
         return record_to_dict(result) if result else None
 
     def count(self, *, filter: str = "") -> int:
-        params: dict[str, Any] = {"perPage": 1}
+        # `fields=id` keeps the count cheap: without projection PB still ships
+        # the first matching row in full (a 100 KB article body for a count).
+        params: dict[str, Any] = {"perPage": 1, "fields": "id"}
         if filter:
             params["filter"] = filter
         return self._coll().get_list(1, 1, params).total_items

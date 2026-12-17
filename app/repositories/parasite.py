@@ -57,12 +57,14 @@ class ParasitePageRepo(BaseRepo):
         return super().create(payload)
 
     def list_for_project(
-        self, project_id: str, *, per_page: int = 500, kind: str = ""
+        self, project_id: str, *, per_page: int = 500, kind: str = "", fields: str = ""
     ) -> list[dict[str, Any]]:
         filters = [f"project={_q(project_id)}"]
         if kind:
             filters.append(f"kind={_q(kind)}")
-        return self.list_all(filter=" && ".join(filters), sort="-weight", per_page=per_page)
+        return self.list_all(
+            filter=" && ".join(filters), sort="-weight", per_page=per_page, fields=fields
+        )
 
     def get_by_url(self, project_id: str, url: str) -> dict[str, Any] | None:
         return self.first(filter=f"project={_q(project_id)} && fingerprint={_q(_fingerprint(url))}")

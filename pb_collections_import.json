@@ -2483,7 +2483,9 @@
     "indexes": [
       "CREATE INDEX idx_articles_project_status ON articles (project, status)",
       "CREATE UNIQUE INDEX idx_articles_topic ON articles (topicId)",
-      "CREATE INDEX idx_articles_project_wp ON articles (project, wordpressPostId)"
+      "CREATE INDEX idx_articles_project_wp ON articles (project, wordpressPostId)",
+      "CREATE INDEX idx_articles_project_created ON articles (project, created)",
+      "CREATE INDEX idx_articles_project_status_updated ON articles (project, status, updated)"
     ],
     "listRule": null,
     "viewRule": null,
@@ -4565,7 +4567,8 @@
       "CREATE INDEX idx_jobs_status_available_priority ON jobs (status, availableAt, priority)",
       "CREATE INDEX idx_jobs_project_status ON jobs (project, status)",
       "CREATE INDEX idx_jobs_entity ON jobs (entityType, entityId)",
-      "CREATE INDEX idx_jobs_type_status ON jobs (type, status)"
+      "CREATE INDEX idx_jobs_type_status ON jobs (type, status)",
+      "CREATE INDEX idx_jobs_created ON jobs (created)"
     ],
     "listRule": null,
     "viewRule": null,
@@ -4777,7 +4780,8 @@
     ],
     "indexes": [
       "CREATE INDEX idx_job_events_job_created ON job_events (job, created)",
-      "CREATE INDEX idx_job_events_project_created ON job_events (project, created)"
+      "CREATE INDEX idx_job_events_project_created ON job_events (project, created)",
+      "CREATE INDEX idx_job_events_created ON job_events (created)"
     ],
     "listRule": null,
     "viewRule": null,

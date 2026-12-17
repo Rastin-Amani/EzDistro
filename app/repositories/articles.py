@@ -48,12 +48,20 @@ class ArticleRepo(BaseRepo):
         )
 
     def list_for_project(
-        self, project_id: str, *, status: str | None = None, page: int = 1, per_page: int = 25
+        self,
+        project_id: str,
+        *,
+        status: str | None = None,
+        page: int = 1,
+        per_page: int = 25,
+        fields: str = "",
     ) -> list[dict[str, Any]]:
         f = f'project="{project_id}"'
         if status:
             f += f' && status="{status}"'
-        return self.list_records(filter=f, sort="-created", page=page, per_page=per_page)
+        return self.list_records(
+            filter=f, sort="-created", page=page, per_page=per_page, fields=fields
+        )
 
     def by_topic(self, topic_id: str) -> dict[str, Any] | None:
         return self.first(filter=f'topicId="{topic_id}"')

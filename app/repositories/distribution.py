@@ -74,12 +74,14 @@ class DistributionCampaignRepo(BaseRepo):
         )
 
     def list_for_project(
-        self, project_id: str, *, status: str = "", per_page: int = 50
+        self, project_id: str, *, status: str = "", per_page: int = 50, fields: str = ""
     ) -> list[dict[str, Any]]:
         filters = [f"project={_q(project_id)}"]
         if status:
             filters.append(f"status={_q(status)}")
-        return self.list_records(filter=" && ".join(filters), sort="-created", per_page=per_page)
+        return self.list_records(
+            filter=" && ".join(filters), sort="-created", per_page=per_page, fields=fields
+        )
 
     def for_source(
         self, project_id: str, *, article_id: str = "", topic_id: str = ""
@@ -145,12 +147,15 @@ class DistributionOpportunityRepo(BaseRepo):
         *,
         statuses: tuple[str, ...] | list[str] | None = None,
         per_page: int = 100,
+        fields: str = "",
     ) -> list[dict[str, Any]]:
         filters = [f"project={_q(project_id)}"]
         status = _status_filter(statuses)
         if status:
             filters.append(status)
-        return self.list_records(filter=" && ".join(filters), sort="-updated", per_page=per_page)
+        return self.list_records(
+            filter=" && ".join(filters), sort="-updated", per_page=per_page, fields=fields
+        )
 
     def for_source(
         self,
