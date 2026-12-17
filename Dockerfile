@@ -1,3 +1,11 @@
+# Svelte 5 + shadcn-svelte front end, built to app/static/ui (served by the Python app)
+FROM node:24-slim AS frontend
+WORKDIR /build/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
 # Use a lightweight Python image
 FROM python:3.12-slim
 
@@ -7,6 +15,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+COPY --from=frontend /build/app/static/ui ./app/static/ui
 COPY docs ./docs
 COPY docker-entrypoint.sh .
 

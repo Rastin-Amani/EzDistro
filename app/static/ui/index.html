@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <script data-cfasync="false">
+      /* First paint follows the OS (Auto) unless the visitor picked a
+         theme; a stored 'light'/'dark' wins over the system preference. */
+      (function () {
+        var KEY = 'ezdistro-theme';
+        var stored = null;
+        try {
+          stored = localStorage.getItem(KEY);
+        } catch (e) {}
+        var choice = stored === 'dark' || stored === 'light' ? stored : 'system';
+        var mode = choice;
+        if (choice === 'system') {
+          try {
+            mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          } catch (e) {
+            mode = 'light';
+          }
+        }
+        var el = document.documentElement;
+        el.dataset.theme = mode === 'dark' ? 'ezdistro-dark' : 'ezdistro';
+        el.dataset.themeMode = mode;
+        el.dataset.themeChoice = choice;
+        if (mode === 'dark') el.classList.add('dark');
+      })();
+    </script>
+    <style>html{background:#fff}html.dark{background:#1a1b21}</style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" href="/static/brand/ezdistro/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/static/brand/ezdistro/favicon.svg" />
+    <link rel="apple-touch-icon" href="/static/brand/ezdistro/apple-touch-icon.png" />
+    <title>EzDistro</title>
+    <!--EZ_BOOT-->
+    <script type="module" crossorigin src="/static/ui/assets/index-zRUFgykG.js"></script>
+    <link rel="stylesheet" crossorigin href="/static/ui/assets/index-CvVMg2Sg.css">
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>EzDistro requires JavaScript.</noscript>
+  </body>
+</html>
