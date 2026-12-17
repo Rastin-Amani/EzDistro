@@ -269,8 +269,17 @@ COLLECTIONS: list[dict[str, Any]] = [
             json_field("autosave"),
             json_field("autoPublish"),
             json_field("indexing"),
-            # distribution workspace preferences (auto-recommend on publish)
+            # internal-link audit/repair caps (autoApply, maxPerParagraph, …)
+            json_field("linkRepair"),
+            # Search Console sync state + opportunity thresholds + refresh policy
+            json_field("searchConsole"),
+            json_field("opportunities"),
+            json_field("contentRefresh"),
+            # distribution workspace preferences (auto-recommend on publish,
+            # daily per-post cost cap in USD)
             json_field("distribution"),
+            # multilingual setup: Polylang stack + at most 10 {locale, lang} pairs
+            json_field("multilingual"),
             # --- image generation subsystem (models are data, never code) ---
             t("imageCoverProvider"),
             t("imageCoverModel"),
@@ -306,6 +315,7 @@ COLLECTIONS: list[dict[str, Any]] = [
                     "image",
                     "serp",
                     "google_ads",
+                    "search_console",
                     "indexing",
                     "parasite",
                 ],
@@ -495,6 +505,20 @@ COLLECTIONS: list[dict[str, Any]] = [
             t("contentHash"),
             json_field("imagePlan"),  # latest ArticleImagePlan snapshot
             num("imagePlanVersion"),
+            # internal-link audit summary (detail history lives in link_fixes)
+            date("linkAuditedAt"),
+            num("linkIssueCount"),
+            # ------------------------------------------------ multilingual
+            # One project per locale; these fields link the variants without
+            # adding a locale dimension to every table. `wpLang` is Polylang's
+            # code, which differs from the BCP-47 locale tag.
+            t("translationKey"),
+            rel("translationOf", "articles"),
+            t("wpLang"),
+            select(
+                "hreflangStatus",
+                ["unknown", "verified", "missing", "unverifiable"],
+            ),
             rel("lastJob", "jobs"),  # no cascade; audit pointer
         ],
         indexes=[
@@ -543,6 +567,35 @@ COLLECTIONS: list[dict[str, Any]] = [
         indexes=[
             "CREATE UNIQUE INDEX idx_revisions_article_rev ON article_revisions (article, revision)",
             "CREATE INDEX idx_revisions_article_created ON article_revisions (article, created)",
+        ],
+    ),
+    # ------------------------------------------------------------ link_fixes
+    # One row per article per link-audit/repair attempt; history is kept so a
+    # repair can be inspected and rolled back long after it ran.
+    col(
+        "link_fixes",
+        [
+            rel("project", "projects", required=True, cascade=True),
+            rel("article", "articles", required=True, cascade=True),
+            select(
+                "status",
+                ["planned", "applied", "verified", "unverified", "rolled_back", "skipped"],
+                required=True,
+            ),
+            t("reason"),
+            json_field("plan"),
+            t("beforeHash"),
+            t("afterHash"),
+            num("beforeRevision"),
+            num("checkedLinks"),
+            num("placedLinks"),
+            json_field("missingAfterPush"),
+            json_field("error"),
+            date("verifiedAt"),
+        ],
+        indexes=[
+            "CREATE INDEX idx_link_fixes_article_created ON link_fixes (article, created)",
+            "CREATE INDEX idx_link_fixes_project_status ON link_fixes (project, status)",
         ],
     ),
     # ------------------------------------------------------- article_images
@@ -771,7 +824,7 @@ COLLECTIONS: list[dict[str, Any]] = [
         [
             rel("project", "projects", required=True, cascade=True),
             t("name", required=True),
-            select("kind", ["index", "write", "publish"], required=True),
+            select("kind", ["index", "write", "publish", "search_console"], required=True),
             boolean("enabled"),
             num("intervalMinutes", required=True),
             date("nextRunAt"),
@@ -867,6 +920,76 @@ COLLECTIONS: list[dict[str, Any]] = [
         indexes=[
             "CREATE UNIQUE INDEX idx_gads_customer_key ON google_ads_customers (connection, customerId)",
             "CREATE INDEX idx_gads_customer_project ON google_ads_customers (project)",
+        ],
+    ),
+    # ------------------------------------------------------ search_performance
+    # Search Console daily totals per page: page-level evidence, never modelled.
+    col(
+        "search_performance",
+        [
+            rel("project", "projects", required=True, cascade=True),
+            t("page", required=True),
+            date("date", required=True),
+            num("clicks"),
+            num("impressions"),
+            num("ctr"),
+            num("position"),
+        ],
+        indexes=[
+            "CREATE UNIQUE INDEX idx_search_perf_page_day ON search_performance (project, page, date)",
+            "CREATE INDEX idx_search_perf_project_day ON search_performance (project, date)",
+        ],
+    ),
+    # ---------------------------------------------------------- search_queries
+    # Top queries per page for one ingestion window. Top rows only — the UI
+    # says so, because Search Console never returns the long tail here.
+    col(
+        "search_queries",
+        [
+            rel("project", "projects", required=True, cascade=True),
+            t("page", required=True),
+            t("query", required=True, max_len=2000),
+            date("windowStart"),
+            date("windowEnd"),
+            num("clicks"),
+            num("impressions"),
+            num("ctr"),
+            num("position"),
+        ],
+        indexes=[
+            "CREATE UNIQUE INDEX idx_search_query_window ON search_queries (project, page, query, windowStart, windowEnd)",
+            "CREATE INDEX idx_search_query_project_page ON search_queries (project, page)",
+        ],
+    ),
+    # --------------------------------------------------- refresh_opportunities
+    # Deterministic, evidence-backed reasons to refresh a page. The thresholds
+    # live in project_settings.opportunities; severity is ours, not Google's.
+    col(
+        "refresh_opportunities",
+        [
+            rel("project", "projects", required=True, cascade=True),
+            rel("article", "articles", required=True, cascade=True),
+            select(
+                "kind",
+                [
+                    "ctr_gap",
+                    "striking_distance",
+                    "query_mismatch",
+                    "decay",
+                    "cannibalization",
+                ],
+                required=True,
+            ),
+            select("severity", ["low", "medium", "high"]),
+            json_field("evidence"),
+            select("status", ["open", "approved", "dismissed", "done"], required=True),
+            date("periodStart"),
+            date("periodEnd"),
+            json_field("proposedChange"),
+        ],
+        indexes=[
+            "CREATE UNIQUE INDEX idx_refresh_opp_article_kind ON refresh_opportunities (article, kind, periodEnd)",
+            "CREATE INDEX idx_refresh_opp_project_status ON refresh_opportunities (project, status, severity)",
         ],
     ),
     # ------------------------------------------------------------ research_runs
@@ -1514,6 +1637,15 @@ COLLECTIONS: list[dict[str, Any]] = [
             t("publishedUrl"),
             t("publicationNotes", max_len=8000),
             date("publishedAt"),
+            # Post-publish verification and real cost: honest facts, not claims.
+            select(
+                "verificationStatus",
+                ["verified", "unverified", "unverifiable"],
+            ),
+            t("observedRel"),
+            t("canonicalUrl"),
+            date("verifiedAt"),
+            num("costUsd"),
             t("fingerprint", required=True),
             rel("lastJob", "jobs"),
             t("createdBy"),
@@ -1627,7 +1759,29 @@ DEFAULT_PROMPTS: dict[str, str] = {
     "opportunity_user": 'Propose article opportunities from this research evidence.\n\n## BUSINESS GOAL (natural language, from the user)\n\n{{ business_goal }}\n\n## TARGETED KEYWORDS\n\nEach cluster carries its collected keywords with their measured monthly volume and 12-month trend.\n\n{{ keywords }}\n\n## EXISTING SITE CONTENT\n\n{{ existing_content }}\n\n## COMPETITOR PAGES OBSERVED\n\n{{ competitor_pages }}\n\n## RELATED QUERIES\n\n{{ related_queries }}\n\n## READER QUESTIONS\n\n{{ questions }}\n\n## EXISTING CLUSTERS\n\n{{ topical_clusters }}\n\n## READING CONTEXT\n\nLanguage: {{ language }}\nLocale: {{ locale }}\nAudience: {{ audience }}\n\n## OUTPUT\n\nReturn ONLY valid JSON:\n\n{\n  "opportunities": [\n    {\n      "title": "proposed article title",\n      "primary_keyword": "one supplied keyword",\n      "secondary_keywords": ["supplied keywords only"],\n      "intent": "informational|commercial|transactional|navigational|local|comparison",\n      "content_type": "guide|tutorial|how-to|comparison|alternatives|best-of list|review|problem/solution|glossary|faq|case study|template|checklist|statistics|commercial supporting article",\n      "action": "generate|update|expand|support|reject",\n      "existing_url": "the existing page this refers to, or empty",\n      "audience": "who this is for",\n      "angle": "the specific angle that makes this page worth publishing",\n      "unique_value": "what this page offers that the existing results do not",\n      "questions": ["questions the page must answer"],\n      "entities": ["entities/concepts to cover"],\n      "brief": "3-6 sentence content brief, opening with the direct answer",\n      "audience_fit": 0.0\n    }\n  ]\n}\n\nRules:\n\nPrimary and secondary keywords MUST come from the supplied keyword list.\n\nPrefer a rising keyword as the primary keyword when one fits the intent.\n\nPropose ONE page per distinct search intent, in the format that fits it (guide, how-to, comparison, alternatives, pricing, review, faq, glossary, checklist, statistics, case study). Never propose the same intent twice - not twice in this list, and not against the existing site content.\n\nThe brief MUST open with one or two sentences that answer the query on their own, under 60 words. That opening is what answer engines quote, so it must stand alone without the rest of the page.\n\nNever invent metrics. Volume, trend and competition come only from the supplied data.\n\nNever propose a page for a keyword that was not supplied.\n\nIf an existing page already covers a need adequately, use action "reject" or "update" with its url in existing_url.\n\nA cluster may support several genuinely different pages, or only one. Return however many are genuinely distinct, and never pad the list with variants of the same intent.\n\nOutput ONLY the JSON object.\n',
     "output_validation": "You are a strict structured-output validator.\n\nThe model output below is supposed to match the required JSON schema.\n\nYour job is to repair the output.\n\n## RULES\n\n1. Return valid JSON only.\n2. Preserve valid information.\n3. Remove prose outside the JSON.\n4. Repair malformed JSON.\n5. Normalize incorrect field types.\n6. Remove fields not allowed by the schema.\n7. Do not invent missing factual information.\n8. Do not silently change content meaning.\n9. If a value is genuinely unavailable, use the schema's allowed empty/null representation.\n10. Ensure arrays and objects are syntactically valid.\n\n## EXPECTED SCHEMA\n\n{{ output_schema }}\n\n## INVALID OUTPUT\n\n{{ raw_output }}\n\nReturn ONLY corrected JSON.",
     "validation": "You are a strict structured-output validator.\n\nThe model output below is supposed to match the required JSON schema.\n\nYour job is to repair the output.\n\n## RULES\n\n1. Return valid JSON only.\n2. Preserve valid information.\n3. Remove prose outside the JSON.\n4. Repair malformed JSON.\n5. Normalize incorrect field types.\n6. Remove fields not allowed by the schema.\n7. Do not invent missing factual information.\n8. Do not silently change content meaning.\n9. If a value is genuinely unavailable, use the schema's allowed empty/null representation.\n10. Ensure arrays and objects are syntactically valid.\n\n## EXPECTED SCHEMA\n\n{{ output_schema }}\n\n## INVALID OUTPUT\n\n{{ raw_output }}\n\nReturn ONLY corrected JSON.",
-    "content_refresh_system": 'You are a senior SEO content strategist responsible for improving existing articles.\n\nYour task is to identify legitimate opportunities to improve an existing page using actual search and reader evidence.\n\n## PRINCIPLE\n\nDo not update content simply because a new keyword exists.\n\nUpdate content when the evidence indicates that users have a legitimate unanswered or poorly answered need.\n\n## INPUTS\n\nExisting article:\n{{ article }}\n\nSearch Console queries:\n{{ search_console_queries }}\n\nSearch performance:\n{{ search_performance }}\n\nCurrent rankings:\n{{ rankings }}\n\nRelated queries:\n{{ related_queries }}\n\nCurrent research:\n{{ research }}\n\nLanguage:\n{{ language }}\n\nLocale:\n{{ locale }}\n\n## ANALYZE\n\nIdentify:\n\n- questions the page already answers well\n- questions users appear to have that the page does not answer\n- terminology that could improve clarity\n- sections that are outdated\n- claims that require verification\n- opportunities for stronger examples\n- opportunities for better internal links\n- opportunities to clarify search intent\n\n## DO NOT\n\nDo not insert queries mechanically.\n\nDo not add sections for every query.\n\nDo not increase length without adding value.\n\nDo not change dates without substantive content changes.\n\nDo not rewrite strong passages unnecessarily.\n\n## OUTPUT\n\nReturn JSON:\n\n{\n  "update_required": true,\n  "reason": "...",\n  "changes": [\n    {\n      "type": "expand|rewrite|remove|add|link|verify",\n      "section": "...",\n      "reason": "...",\n      "evidence": "...",\n      "action": "..."\n    }\n  ]\n}\n\nOutput ONLY JSON.',
+    "content_refresh_system": (
+        "You are a senior SEO content strategist improving existing articles.\n\n"
+        "Use only the supplied Search Console evidence and the existing article. "
+        "Do not invent search demand, rankings, quotes, customers or results.\n\n"
+        "## INPUTS\n\nExisting article (title, meta, HTML, outline):\n{{ article }}\n\n"
+        "Search Console queries:\n{{ search_console_queries }}\n\n"
+        "Search performance:\n{{ search_performance }}\n\n"
+        "Current rankings:\n{{ rankings }}\n\nRelated queries:\n{{ related_queries }}\n\n"
+        "Current research:\n{{ research }}\n\nLanguage:\n{{ language }}\n\nLocale:\n{{ locale }}\n\n"
+        "## RULES\n\n"
+        "1. Change only sections that the evidence justifies; leave strong sections alone.\n"
+        "2. Name an existing section by its exact outline key. A new key adds a new section.\n"
+        "3. Keep the article's language, voice and slug. Never change the URL.\n"
+        "4. Do not add external links. Do not add a section for every query.\n"
+        "5. Return section HTML with <p>, <ul>, <ol>, <table> or <blockquote> as needed, "
+        "no <h1>, no <h2> inside the html (the heading is separate), no inline styles and no markdown.\n"
+        "6. Keep the total word count within 15% of the original.\n\n"
+        "## OUTPUT\n\nReturn ONLY JSON:\n"
+        '{"title": "optional, empty keeps the current title", '
+        '"metaDescription": "optional, empty keeps the current description", '
+        '"sections": [{"key": "exact outline key", "heading": "heading", "html": "section HTML"}], '
+        '"notes": "which evidence drove each change"}\n'
+    ),
     # ------------------------------------------------------- distribution
     "distribution_system": (
         "You are a distribution strategist. You decide where one finished piece of\n"

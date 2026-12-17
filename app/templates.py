@@ -235,6 +235,17 @@ STATUS_STYLES = {
     "refunded": "badge-soft badge-neutral",
     "expired": "badge-soft badge-neutral",
     "needs_review": "badge-soft badge-warning",
+    "open": "badge-soft badge-info",
+    "high": "badge-soft badge-error",
+    "medium": "badge-soft badge-warning",
+    "low": "badge-soft badge-neutral",
+    # link fixes
+    "applied": "badge-soft badge-info",
+    "verified": "badge-soft badge-success",
+    "unverified": "badge-soft badge-warning",
+    "unverifiable": "badge-soft badge-neutral",
+    "missing": "badge-soft badge-warning",
+    "rolled_back": "badge-soft badge-neutral",
 }
 
 
@@ -273,6 +284,10 @@ def status_label(status: str) -> str:
         "deleted": ("Deleted"),
         "manual": ("Manual"),
         "schedule": ("Schedule"),
+        "open": ("Open"),
+        "high": ("High"),
+        "medium": ("Medium"),
+        "low": ("Low"),
         "healthy": ("Healthy"),
         "degraded": ("Degraded"),
         "unhealthy": ("Unhealthy"),
@@ -299,6 +314,13 @@ def status_label(status: str) -> str:
         "refunded": ("Refunded"),
         "expired": ("Expired"),
         "needs_review": ("Needs review"),
+        # link fixes
+        "applied": ("Applied"),
+        "verified": ("Verified"),
+        "unverified": ("Unverified"),
+        "unverifiable": ("Unverifiable"),
+        "missing": ("Missing"),
+        "rolled_back": ("Rolled back"),
         # distribution
         "suggested": ("Suggested"),
         "preparing": ("Preparing"),

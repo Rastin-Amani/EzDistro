@@ -128,7 +128,36 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         "schedule_interval_minutes": 1440,
         "wp_status": "publish",
     },
-    "distribution": {"autoRecommendOnPublish": False},
+    "distribution": {"autoRecommendOnPublish": False, "dailyCostCapUsd": 0},
+    # Internal-link repair: deterministic, text-preserving fixes auto-apply
+    # with a checkpoint revision; the caps are per project.
+    "linkRepair": {
+        "autoApply": True,
+        "maxPerParagraph": 1,
+        "maxPerArticle": 4,
+        "minParagraphChars": 80,
+        "pilotBatch": 20,
+    },
+    # Search Console sync is per project (integration row) but the last run
+    # summary is cheap to read from settings.
+    "searchConsole": {"property": "", "lastSyncAt": "", "lastError": "", "rows": 0},
+    # Deterministic opportunity thresholds — internal heuristics, not Google data.
+    "opportunities": {
+        "ctrGapImpressions": 100,
+        "ctrGapPosition": 10,
+        "strikingImpressions": 50,
+        "strikingClicks": 1,
+        "queryMismatchImpressions": 30,
+        "decayClicksRatio": 0.7,
+        "decayImpressionsTolerance": 0.2,
+        "decayMinClicks": 10,
+        "cannibalizationPosition": 20,
+    },
+    # Content refresh never applies without approval by default.
+    "contentRefresh": {"autoApply": False},
+    # One project per locale; `languages` maps a BCP-47 locale to Polylang's
+    # code, capped at 10. Empty stack means single-language publishing.
+    "multilingual": {"stack": "none", "defaultLang": "", "languages": []},
 }
 
 SETTINGS_FIELDS = tuple(DEFAULT_SETTINGS.keys())
