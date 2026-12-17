@@ -7,6 +7,16 @@ release builds on. Format is based on [Keep a Changelog](https://keepachangelog.
 > `APP_VERSION` in `app/config.py` tracks the release tag (env-overridable
 > app label).
 
+## [v1.36.1] — 2026-12-17
+
+### Fixed
+- **The Docker build failed in the frontend stage at `npm ci`.** The committed
+  `frontend/package-lock.json` was out of sync with `frontend/package.json`: its
+  root entry lacked `mode-watcher` and `@internationalized/date`, and it
+  installed `tailwind-variants` 4.x instead of the declared 3.x. The lockfile is
+  now regenerated from `package.json` (`npm ci` and `npm run build` pass) and
+  the prebuilt `app/static/ui/` bundle is rebuilt from it.
+
 ## [v1.36.0] — 2026-12-17
 
 ### Added
