@@ -1,1 +1,0 @@
-import{Gt as e,Wt as t,zt as n}from"./index-zRUFgykG.js";var r={name:`chevron-up`,size:24,node:[[`path`,{d:`m18 15-6-6-6 6`}]]};r.node;var i=new Set([`$$slots`,`$$events`,`$$legacy`]);function a(a,o){let s=t(o,i);n(a,e(()=>s,{get icon(){return r}}))}export{a as t};
