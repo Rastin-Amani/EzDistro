@@ -316,7 +316,7 @@ Append-only `job_events` rows (never updated) form the audit trail shown in the 
 
 ### 5.8 Registered job types
 
-Twenty-two types, listed in `JOB_TYPES` (`app/jobs/handlers.py`) — which the worker
+Thirty-two types, listed in `JOB_TYPES` (`app/jobs/handlers.py`) — which the worker
 and `app/api/jobs.py` derive from — and self-registered via `@register_job(...)`
 (imports triggered by `ensure_registered()`):
 
@@ -331,6 +331,10 @@ and `app/api/jobs.py` derive from — and self-registered via `@register_job(...
 | `publish_article` | WordPress publish/update/unpublish (idempotent, audited; uploads images, sets featured media) |
 | `notify_search_engines` | IndexNow push of a live URL (Bing/Yandex/Naver/Seznam/Yep); queued by publish/update and by the Index Now page (§6.11) |
 | `build_internal_links` | Add one contextual inbound link on up to 3 already-published related pages (§6.9) |
+| `audit_article_links` | Scan one article's `finalHtml`, classify anchors R1–R11, store a `link_fixes` plan (§6.9) |
+| `repair_article_links` | Re-validate and apply one stored link plan, then queue a `publish_article` update (§6.9) |
+| `ingest_search_console` | Read the last 28 complete days from Search Console and detect refresh opportunities (§6.9a) |
+| `content_refresh` | Propose, guard, apply and publish one evidence-backed article refresh (§6.9a) |
 | `retry_failed_job` | Human retry: resets a failed target job to `retrying` |
 | `plan_article_images` | LLM image plan: exactly one cover + ≤ `imageMaxInteriorImages` interiors (§6.6) |
 | `generate_cover_image` | Generate the cover slot (role-scoped provider/model, fallback on failure) |
@@ -348,6 +352,7 @@ and `app/api/jobs.py` derive from — and self-registered via `@register_job(...
 | `parasite_plan` | Scope-first planning: rank uncovered pages, assign platform/account/format and a multi-link plan |
 | `parasite_generate_draft` | Write one complete platform piece with `[[LINK]]` tokens from verified page material |
 | `parasite_publish` | Publish through the selected account's adapter; records id + URL, never equates it with ranking |
+| `parasite_preflight` | Daily/on-connect capability check; a failure disables that account |
 | `parasite_tick` | Autonomous heartbeat: plan/write for automatic campaigns, publish due pieces, flag stale `publishing` as uncertain |
 
 Adding a type = implement a handler decorated with `@register_job(...)` and add it to
@@ -609,7 +614,7 @@ flags `syncStatus='update_available'`; remote deletions flag
 `remoteStatus='deleted'`/`syncStatus='remote_deleted'`. Changed published posts are
 handed to the existing indexing pipeline (`index_project`/`index_document`).
 
-## 6.9 Inbound internal link building (`build_internal_links`)
+## 6.9 Inbound internal link building (`build_internal_links`) and link repair
 
 A new article ships with outbound internal links. `app/services/link_building.py`
 closes the other half: it asks the retrieval store which already-published pages are
@@ -629,7 +634,89 @@ most related to the new article and adds **one contextual link to each** (max 3)
   project's own published pages in PocketBase lexically. Without it, a provider
   outage silently produced articles with no internal links at all.
   `app/scripts/backfill_internal_links.py` repairs articles published during such an
-  outage (contextual links where the text allows, plus a "Related" list).
+  outage (contextual links where the text allows).
+
+The assembler (`build_article_with_links`) uses the same planner: outline links are
+wrapped inside existing sentences, and at most three links whose sentence does not
+exist remain in a trailing `Related` list with `links.needsReview` set. A `Related`
+list is never treated as contextual coverage.
+
+**Audit and repair** (`app/domain/link_audit.py`, `app/domain/link_repair.py`) run as
+per-article jobs, never in a request handler:
+
+- `audit_article_links {articleId, httpCheck?}` scans `finalHtml` once with an
+  offset-preserving tag scanner and classifies anchors R1–R11 (related block,
+  contextual, anchor mismatch, wrong target, confirmed-dead, unknown internal,
+  duplicate, orphan/missing target, external-in-place, density, heading). It reports
+  contextual coverage (internal link inside a paragraph) and stores the plan in
+  `link_fixes`; the list-page summary is `articles.linkAuditedAt` / `linkIssueCount`.
+- `repair_article_links {articleId, fixId}` re-validates the plan against the current
+  body (a changed hash means recompute, never apply stale offsets), snapshots a
+  `checkpoint` revision, then applies only text-preserving operations: wrap an
+  existing phrase, unwrap a confirmed 404 / duplicate / heading / over-density link,
+  and remove or trim the Related block (max 3 leftovers, needs review). "Click here"
+  anchors, wrong targets and missing sentences are reported and left alone. The
+  result is pushed through the normal `publish_article` update job.
+- After that push, the publisher reads the post back. A repair becomes `verified`
+  only when the anchors are actually present, there are no new duplicates, the
+  Related block is gone when planned, and the word count did not move more than 2%.
+  A mismatch sets `unverified` with the missing anchors and never fails the publish
+  or retries identical content; a read-back failure leaves it `applied`.
+- Project settings `linkRepair` set `autoApply` (default on), `maxPerParagraph` (1),
+  `maxPerArticle` (4), `minParagraphChars` (80) and `pilotBatch` (20).
+
+## 6.9a Search Console ingestion and content refresh (Phase 2)
+
+Search Console is the only first-class demand source for refreshing existing pages.
+Facts first: every number below comes from Google's Search Analytics rows, and the
+expected-CTR table used to flag a gap is an **internal heuristic**, labelled as such
+in the evidence payload.
+
+**Connection.** One `integrations` row per project with `category="search_console"`
+stores `property`, `client_id` and `redirect_uri` in `configuration`; the client
+secret and refresh token are Fernet-encrypted in `secretsEnc`. The OAuth scope is
+`https://www.googleapis.com/auth/webmasters.readonly`. The callback must be
+registered exactly as `<request origin>/integrations/search-console/callback`;
+in production that is
+`https://app.ezdistro.space/integrations/search-console/callback`
+(`/auth/search-console/callback` is kept as an alias). The browser navigation
+returns to `/projects/{id}?tab=opportunities&gsc=…`, not an `HX-Trigger`.
+
+**Ingestion** (`ingest_search_console`, manual or the `search_console` schedule).
+Reads the last 28 complete days, ending `today − 3` because the API lags. Two
+queries: `[date, page]` daily totals and `[page, query]` (top 20 per page by
+impressions). Rows are upserted on their natural keys (`search_performance` unique
+per page/day; `search_queries` per page/query/window). A 25,000-row request page and
+a 100,000-row run cap are logged when reached — the tail is never silently treated
+as zero. Retention is 13 months. Each run writes `searchConsole.lastSyncAt`,
+`lastError` and `rows` to project settings and marks the integration healthy or
+unhealthy, then calls the detector.
+
+**Detection** (`app/services/opportunities.py`, no LLM). Five kinds, each requiring
+supporting rows: `ctr_gap` (impressions and position thresholds, CTR far below the
+internal benchmark), `striking_distance` (positions 11–20 by default with
+impressions/clicks), `query_mismatch` (an evidenced query absent from the page's
+title and H2s), `decay` (clicks down beyond the ratio while impressions held within
+tolerance, above a click floor), and `cannibalization` (several project pages
+ranking for one query). Thresholds live in project settings `opportunities` with
+documented defaults. The unique `(article, kind, periodEnd)` key makes a re-sync
+update a row rather than duplicate it; a dismissed row stays dismissed for that
+period.
+
+**Refresh** (`content_refresh`). A refresh is always a proposal first: the review
+model returns strict JSON naming outline section keys, and the pure splicer
+(`app/domain/content_refresh.py`) replaces only those blocks. Guards reject a
+proposal that moves the word count more than ±15% or adds external links; a
+proposed title that drops the topic keyword is discarded (the existing title is
+kept), and the slug/URL is never changed. A checkpoint
+revision is saved before the local write. `contentRefresh.autoApply` defaults to
+**off**: an operator reviews the diff and approves. On apply, the article's
+`finalHtml`/title/meta update locally, `audit_article_links` is queued, and a
+`publish_article` update carries `opportunityId`; after the push the live post is
+read back and the opportunity becomes `done` only when the title, meta and changed
+section text are actually present. A mismatch records the missing pieces and keeps
+the opportunity open. The Opportunities tab shows the connection, property, sync
+state, evidence table, diff and bulk actions.
 
 ## 6.10 Landing-page analysis (`analyze_landing_page`)
 
@@ -732,6 +819,55 @@ cadence.
   automatic campaign plans on its own; a manually scheduled piece still publishes
   because scheduling is an explicit approval. Published ids/URLs are recorded;
   they are not evidence of indexing, ranking or conversions.
+- **Capability metadata and preflight.** Every `Platform` carries `api_version`
+  and `api_sunset` (logged when within 90 days), `verified_at`, the preflight
+  adapter key, per-post cost with/without a link, canonical support, verification
+  mode, rate limit and a policy note. `parasite_preflight` runs daily (queued by
+  the schedule poll) and on connect: one cheap authenticated call per connected
+  platform; failure marks the integration unhealthy and disables it, so a dead
+  API is never retried silently. X link posts and Reddit automatic posting need
+  an explicit per-account opt-in.
+- **Cost.** A measured `costUsd` is stored on the piece before anything is
+  claimed. With `distribution.dailyCostCapUsd` set, the job refuses *before*
+  sending when today's recorded cost plus this post exceeds the cap.
+- **UTM and verification.** Every included link gets `utm_source=<platform>`,
+  `utm_medium=parasite` and `utm_campaign=<campaign id>` so referral traffic is
+  measurable. After publish, the live page is fetched (SSRF-guarded) and parsed
+  with `html.parser`: the anchor's presence and `rel` are recorded, plus
+  `<link rel="canonical">`, into `verificationStatus` / `observedRel` /
+  `canonicalUrl` / `verifiedAt`. A 403, missing page or platform without a
+  public check is `unverifiable` — honest, not a failure. No API read-back is
+  used where the public page is the observable.
+
+## 6.13 Multilingual publishing (Polylang, maximum 10 locales)
+
+**One project per locale.** Research, prompts, publishing, internal links and
+Search Console ingestion are already project-scoped; a separate project reuses
+all of it instead of adding a locale dimension to every table and query. The
+project settings `multilingual` value holds `stack` (`none` / `polylang`),
+`defaultLang` and at most 10 `{locale, lang}` pairs (`locale` is BCP-47, `lang`
+is Polylang's code — they differ, e.g. `pt_BR`).
+
+Article fields: `translationKey` (shared identity across variants),
+`translationOf` (the source article), `wpLang` (Polylang code) and
+`hreflangStatus` (`unknown` / `verified` / `missing` / `unverifiable`).
+
+- **Create.** When the stack is Polylang and the article has `wpLang`, the
+  WordPress publisher appends `?lang=<code>` to `POST /wp-json/wp/v2/posts`.
+- **Translation linking.** Free Polylang's REST API cannot create the
+  translation group, so `deploy/ezdistro-translations.php` adds
+  `POST /wp-json/ezdistro/v1/translations` (`post_id`, `lang`,
+  `translation_of`) and calls `pll_save_post_translations()`. It authenticates
+  with the same application password and checks `edit_post` on both posts.
+  Install it as `wp-content/mu-plugins/ezdistro-translations.php`. A missing
+  endpoint or failed call records `hreflangStatus="unverifiable"` and warns; it
+  never fails the publish.
+- **Read-back.** After a successful push the public page is fetched (SSRF-
+  guarded) and scanned for `<link rel="alternate" hreflang>`: alternates →
+  `verified`, none → `missing` with a warning, blocked/unreachable →
+  `unverifiable`. A post is never claimed multilingual without this check.
+
+Content strategy and measurement are in [MULTILINGUAL.md](MULTILINGUAL.md).
 
 ## 7. Retrieval subsystem
 

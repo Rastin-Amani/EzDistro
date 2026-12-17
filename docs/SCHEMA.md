@@ -35,12 +35,13 @@ Requires:              PocketBase ≥ 0.23
 
 ## 2. Collections overview
 
-42 base collections (+ built-in `users`, extended with `role` / `displayName`).
-The first 20 are the core platform, the middle 13 are the SEO research engine
-(§3.22–§3.34, [SEO_RESEARCH.md](SEO_RESEARCH.md)), the last 6 are billing
-and payments (§3.35–§3.40, [BILLING.md](BILLING.md)), plus 2 distribution
-collections (`distribution_campaigns`, `distribution_opportunities`) and one
-Parasite page inventory (`parasite_pages`).
+46 base collections (+ built-in `users`, extended with `role` / `displayName`).
+The first 21 are the core platform, the next 13 are the SEO research engine
+(§3.22–§3.34, [SEO_RESEARCH.md](SEO_RESEARCH.md)), then 3 Search Console
+tables (§3.41–§3.43), 6 billing and payments (§3.35–§3.40,
+[BILLING.md](BILLING.md)), plus 2 distribution collections
+(`distribution_campaigns`, `distribution_opportunities`) and one Parasite page
+inventory (`parasite_pages`).
 
 > **Schema drift — always re-run `make bootstrap` after changing `COLLECTIONS`.**
 > `import_collections` adds new *fields* to existing collections, but PocketBase
@@ -67,6 +68,7 @@ Parasite page inventory (`parasite_pages`).
 | `articles` | Generated article aggregate | unique `topicId` (1:1 topic) |
 | `article_sections` | Ordered section rows — the outline IS these rows | unique `(article, position)` |
 | `article_revisions` | Append-only full snapshots | unique `(article, revision)` |
+| `link_fixes` | One internal-link audit/repair attempt per article (plan, hashes, status `planned`→`applied`→`verified`/`unverified`, read-back gaps) | — |
 | `article_images` | Versioned generated images + optimized files (v1.3.0) | unique `(article, role, sectionKey, version)` |
 | `documents` | Indexed source documents (metadata) | unique `(project, sourceType, sourceId)` |
 | `index_runs` | One row per indexing run | — |
@@ -75,12 +77,15 @@ Parasite page inventory (`parasite_pages`).
 | `job_events` | Append-only job timeline | — |
 | `publishing_runs` | Publish attempts (one row per attempt, outcome updated in place) | — |
 | `provider_metrics` | Daily per-provider aggregates | unique `(project, provider, model, operation, day)` |
-| `schedules` | Interval schedules (`index` \| `write` \| `publish`) | — |
+| `schedules` | Interval schedules (`index` \| `write` \| `publish` \| `search_console`) | — |
 | `worker_heartbeats` | Worker liveness beacons (v1.1.0) | unique `workerId` |
 | `app_settings` | Global defaults singleton | unique `key` (`default`) |
 | `project_members` | Authorization | unique `(project, user)` |
 | `google_ads_connections` | Google Ads OAuth refresh token per user (encrypted) | unique `user` |
 | `google_ads_customers` | Selectable Google Ads customers per connection | unique `(connection, customerId)` |
+| `search_performance` | Daily Search Console totals per page (clicks, impressions, CTR, position) | unique `(project, page, date)` |
+| `search_queries` | Top Search Console queries per page for a 28-day window | unique `(project, page, query, windowStart, windowEnd)` |
+| `refresh_opportunities` | Evidence-backed refresh candidate per article/kind/period, with the stored proposal and verification | unique `(article, kind, periodEnd)` |
 | `research_runs` | One row per research run (stage state, targeting, counts) | — |
 | `research_seeds` | Keyword/url/site/competitor seeds for a run | — |
 | `keywords` | Normalised keyword catalogue per project | unique `(project, normalizedKeyword, language, locationId)` |
@@ -198,6 +203,12 @@ run `python -m app.scripts.drop_legacy_project_fields` (idempotent).
 | productProfile | json | structured profile from `analyze_landing_page`, injected into prompts |
 | autosave | json | `{enabled, interval_minutes}` |
 | autoPublish | json | auto-publish rule descriptor |
+| linkRepair | json | `{autoApply, maxPerParagraph, maxPerArticle, minParagraphChars, pilotBatch}` |
+| searchConsole | json | sync state `{property, lastSyncAt, lastError, rows}` |
+| opportunities | json | deterministic thresholds (CTR gap, striking distance, mismatch, decay, cannibalisation) — internal heuristics |
+| contentRefresh | json | `{autoApply}` (default false: proposals need approval) |
+| distribution | json | `{autoRecommendOnPublish, dailyCostCapUsd}` |
+| multilingual | json | `{stack: none\|polylang, defaultLang, languages: [{locale, lang}]}` — maximum 10 |
 | indexing | json | `{schedule_enabled, schedule_interval_minutes, wp_status}` |
 | imageCoverProvider / imageCoverModel | text | defaults `gemini` / `gemini-3-pro-image` |
 | imageInteriorProvider / imageInteriorModel | text | defaults `bfl` / `flux-2-klein-9b` |
@@ -310,6 +321,10 @@ Indexes: (project, status, priority); (project, status); (project, week).
 | remoteExcerpt | text | remote excerpt |
 | remoteMeta | json | remote metadata snapshot |
 | contentHash | text | local content hash |
+| translationKey | text | shared identity across locale variants |
+| translationOf R | articles | source article this is a translation of |
+| wpLang | text | Polylang code (`en`, `fa`, `pt_BR`), not the BCP-47 locale |
+| hreflangStatus | sel | `unknown` \| `verified` \| `missing` \| `unverifiable` (read-back fact) |
 
 Indexes: (project, status); (project, wordpressPostId); UNIQUE topicId.
 
@@ -916,6 +931,69 @@ manual. Never edited.
 
 Indexes: UNIQUE idempotencyKey; (user, created); (invoice).
 
+### 3.41 link_fixes
+
+One internal-link audit/repair attempt per article; a new attempt after a later
+edit is a new row. `plan` holds the operations and their offsets, so a diff is
+re-renderable without rescanning.
+
+| field | type | notes |
+|---|---|---|
+| project* R | projects | |
+| article* R | articles | cascade delete |
+| status* | select | `planned` → `applied` → `verified` / `unverified`; `rolled_back`, `skipped` |
+| reason | text | why the plan has work (or why it was skipped) |
+| plan | json | operations, targets, options and the pre-edit outline |
+| beforeHash / afterHash | text | sha256 of `finalHtml` before/after the local write |
+| beforeRevision | number | checkpoint revision saved before the local write |
+| checkedLinks / placedLinks | number | counts for the UI |
+| missingAfterPush | json | read-back gaps; a non-empty list means `unverified` |
+| error | json | last failure (provider message trimmed) |
+| verifiedAt | date | set only after a successful read-back |
+
+### 3.42 search_performance
+
+Daily per-page Search Console totals. A missing day is missing data, never zero
+demand; every query filters by project.
+
+| field | type | notes |
+|---|---|---|
+| project* R | projects | |
+| page* R | text | exact Search Console page URL |
+| date* R | date | the reported day (UTC midnight) |
+| clicks / impressions | number | Google's numbers, unmodified |
+| ctr / position | number | fraction (0–1) and average position |
+
+### 3.43 search_queries
+
+Top queries per page for one 28-day window (top 20 per page, by impressions).
+Rows are upserted per window, so a re-sync never duplicates.
+
+| field | type | notes |
+|---|---|---|
+| project* R | projects | |
+| page* R | text | exact Search Console page URL |
+| query* R | text | the query string |
+| windowStart / windowEnd | date | inclusive window |
+| clicks / impressions / ctr / position | number | Google's numbers for that window |
+
+### 3.44 refresh_opportunities
+
+One evidence-backed refresh candidate per `(article, kind, periodEnd)`. The
+detector never invents demand: a row exists only when the Search Console rows
+support it, and `evidence` carries the numbers that justified it.
+
+| field | type | notes |
+|---|---|---|
+| project* R | projects | |
+| article* R | articles | cascade delete |
+| kind* | select | `ctr_gap`, `striking_distance`, `query_mismatch`, `decay`, `cannibalization` |
+| severity | select | `low` / `medium` / `high` |
+| evidence | json | period, observations, benchmark note (`internal heuristic, not Google data` where applicable) |
+| status* | select | `open`, `approved`, `dismissed`, `done` |
+| periodStart / periodEnd | date | the Search Console window |
+| proposedChange | json | deterministic action, the stored LLM `proposal`, apply metadata and read-back `verification` |
+
 ---
 
 ## 4. Vector payload contract (Qdrant)
@@ -954,8 +1032,10 @@ deletion happens only on explicit full reindexes.
 - The old document described `publishing_runs.request_id` / `response_status` columns
   and a `claimed` job status; none exist (see §3.15 note and ARCHITECTURE §11).
 - Section numbering duplication (two “3.7b”/“3.15” blocks) fixed here.
-- Collection count is **39**: the core 20 (`article_images` added in v1.3.0,
-  `worker_heartbeats` in v1.1.0), the 13 research collections added in 2026-10
-  (§3.22–§3.34), and the 6 billing collections added in v1.19.0 (§3.35–§3.40).
-  The `prompts.type` select carries 27 values and `jobs`
-  recognises 19 job types — both corrected here.
+- Collection count is **46**: the core 21 (`article_images` added in v1.3.0,
+  `worker_heartbeats` in v1.1.0, `link_fixes` in Phase 1), the 13 research
+  collections added in 2026-10 (§3.22–§3.34), the 3 Search Console tables
+  (§3.41–§3.43), and the 6 billing collections added in v1.19.0 (§3.35–§3.40),
+  plus the 2 distribution collections and `parasite_pages`.
+  The `prompts.type` select carries 35 values and `jobs`
+  recognises the job types listed in `app/jobs/handlers.py` — both corrected here.
