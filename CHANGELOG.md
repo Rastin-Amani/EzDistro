@@ -7,6 +7,48 @@ release builds on. Format is based on [Keep a Changelog](https://keepachangelog.
 > `APP_VERSION` in `app/config.py` tracks the release tag (env-overridable
 > app label).
 
+## [v1.35.0] — 2026-12-17
+
+### Added
+- **Internal-link audit and repair.** New domain scanners and planners classify
+  anchors R1–R11, report contextual coverage, and apply only text-preserving
+  fixes (inline placement, unwrap dead/duplicate/heading/over-dense links, trim
+  Related leftovers). New jobs `audit_article_links` and `repair_article_links`,
+  `link_fixes` history, and the Internal links project tab. Every push is read
+  back from WordPress before a fix counts as `verified`; `unverified` records
+  the missing anchors without failing the publish. New articles place outline
+  links inside existing sentences and flag leftovers for review instead of
+  dumping a Related list.
+- **Search Console ingestion and refresh opportunities.** Per-project Search
+  Console OAuth connection, 28-day page/query ingestion into
+  `search_performance` / `search_queries`, and deterministic evidence-backed
+  opportunities (`ctr_gap`, `striking_distance`, `query_mismatch`, `decay`,
+  `cannibalization`) in `refresh_opportunities`. The Opportunities tab reviews
+  evidence, creates guarded section-level refresh proposals, shows diffs, and
+  verifies the live page after push. Refresh requires approval by default.
+- **Multilingual publishing with Polylang.** One project per locale (maximum
+  10), Polylang language on create, translation-group linking through the
+  bundled `deploy/ezdistro-translations.php` mu-plugin, and `hreflang` read-back
+  into `hreflangStatus`. Details in `docs/MULTILINGUAL.md`.
+- **Parasite capability safeguards.** Platform metadata now carries API version
+  and sunset warnings, cost per post (with/without link), opt-ins for X link
+  posts and Reddit automatic posting, UTM-tagged links, a per-project daily
+  cost cap, a daily/on-connect `parasite_preflight` job that disables failing
+  accounts, and post-publish public-page verification of the anchor, `rel` and
+  canonical URL.
+
+### Fixed
+- **The Links tab's "Apply planned fixes" button queued nothing.** With no
+  explicit selection it now queues every planned fix for the project.
+- **Escaped link hrefs in read-back verification** are unescaped before
+  comparison, so entities such as `&amp;` do not make a verified repair look
+  missing.
+
+### Changed
+- The schema grows to **46 collections** (adds `link_fixes`,
+  `search_performance`, `search_queries`, `refresh_opportunities`) and
+  **32 registered job types**.
+
 ## [v1.34.1] — 2026-12-04
 
 ### Fixed
