@@ -36,21 +36,27 @@ SOURCE_MANUAL = "manual"
 DEFAULT_ENDPOINT = "https://api.indexnow.org/indexnow"
 
 
+def publisher_site_from_integration(row: dict[str, Any] | None) -> tuple[str, str]:
+    """(default host, full site URL) from an already-loaded publisher row."""
+    if not row:
+        return "", ""
+    base = str((row.get("configuration") or {}).get("base_url") or "").strip()
+    host = (urlparse(base).netloc or "").lower() if base else ""
+    return host, base.rstrip("/")
+
+
 def publisher_host(pb: Any, project_id: str) -> str:
     """Best default host: the WordPress site the project publishes to."""
-    row = IntegrationRepo(pb).get_active(project_id, "publisher")
-    if not row:
-        return ""
-    base = str((row.get("configuration") or {}).get("base_url") or "").strip()
-    return (urlparse(base).netloc or "").lower() if base else ""
+    return publisher_site_from_integration(IntegrationRepo(pb).get_active(project_id, "publisher"))[
+        0
+    ]
 
 
 def publisher_site_url(pb: Any, project_id: str) -> str:
     """The full WordPress site URL (with its subfolder), for display only."""
-    row = IntegrationRepo(pb).get_active(project_id, "publisher")
-    if not row:
-        return ""
-    return str((row.get("configuration") or {}).get("base_url") or "").strip().rstrip("/")
+    return publisher_site_from_integration(IntegrationRepo(pb).get_active(project_id, "publisher"))[
+        1
+    ]
 
 
 def get_config(pb: Any, project_id: str) -> dict[str, Any]:

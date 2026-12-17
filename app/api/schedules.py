@@ -11,6 +11,7 @@ per project that has an enabled schedule — a second wave, never nested.
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Callable
 from functools import partial
 from typing import Any
 
@@ -71,33 +72,55 @@ def _duration(seconds: float) -> str:
     return f"{days} d {hours % 24} h" if hours % 24 else f"{days} d"
 
 
-def _readiness(pb: Any, project_id: str, kinds: set[str]) -> dict[str, dict[str, Any]]:
-    """What the next fire of each enabled kind will actually do, from live data."""
-    out: dict[str, dict[str, Any]] = {}
-    if "write" in kinds:
-        topic = TopicRepo(pb).next_unwritten(project_id)
-        out["write"] = (
-            {"state": "ready", "subject": str(topic.get("title") or topic.get("keyword") or "")}
-            if topic
-            else {"state": "idle"}
-        )
-    if "index" in kinds:
-        indexed = DocumentRepo(pb).count_indexed(project_id)
-        out["index"] = {"state": "ready" if indexed else "idle", "count": indexed}
-    if "publish" in kinds:
-        auto = ProjectSettingsRepo(pb).get_for_project(project_id).get("autoPublish") or {}
-        min_score = int(auto.get("min_score") or 0)
-        if not auto.get("enabled"):
-            # An enabled schedule with auto-publish off fires and skips — the
-            # owner needs to see that, not a green "scheduled" row.
-            out["publish"] = {"state": "off", "min_score": min_score}
-        else:
-            article = ArticleRepo(pb).next_to_publish(project_id, min_score)
-            out["publish"] = {
-                "state": "ready" if article else "idle",
-                "subject": str((article or {}).get("title") or ""),
-                "min_score": min_score,
-            }
+def _readiness(pb: Any, wants: dict[str, set[str]]) -> dict[str, dict[str, dict[str, Any]]]:
+    """What the next fire of each enabled kind will actually do, from live data.
+
+    Independent per-project reads run in one fanout wave; publish's article
+    lookup runs in a second wave only when auto-publishing is enabled.
+    """
+    base_tasks: dict[str, Callable[[], Any]] = {}
+    for pid, kinds in wants.items():
+        if "write" in kinds:
+            base_tasks[f"{pid}:write"] = partial(TopicRepo(pb).next_unwritten, pid)
+        if "index" in kinds:
+            base_tasks[f"{pid}:index"] = partial(DocumentRepo(pb).count_indexed, pid)
+        if "publish" in kinds:
+            base_tasks[f"{pid}:settings"] = partial(ProjectSettingsRepo(pb).get_for_project, pid)
+    base = fanout(base_tasks) if base_tasks else {}
+
+    out: dict[str, dict[str, dict[str, Any]]] = {}
+    publish_tasks: dict[str, Callable[[], Any]] = {}
+    publish_min: dict[str, int] = {}
+    for pid, kinds in wants.items():
+        row: dict[str, dict[str, Any]] = {}
+        if "write" in kinds:
+            topic = base[f"{pid}:write"]
+            row["write"] = (
+                {"state": "ready", "subject": str(topic.get("title") or topic.get("keyword") or "")}
+                if topic
+                else {"state": "idle"}
+            )
+        if "index" in kinds:
+            indexed = base[f"{pid}:index"]
+            row["index"] = {"state": "ready" if indexed else "idle", "count": indexed}
+        if "publish" in kinds:
+            auto = base[f"{pid}:settings"].get("autoPublish") or {}
+            min_score = int(auto.get("min_score") or 0)
+            if not auto.get("enabled"):
+                # An enabled schedule with auto-publish off fires and skips — the
+                # owner needs to see that, not a green "scheduled" row.
+                row["publish"] = {"state": "off", "min_score": min_score}
+            else:
+                publish_min[pid] = min_score
+                publish_tasks[pid] = partial(ArticleRepo(pb).next_to_publish, pid, min_score)
+        out[pid] = row
+
+    for pid, article in (fanout(publish_tasks) if publish_tasks else {}).items():
+        out[pid]["publish"] = {
+            "state": "ready" if article else "idle",
+            "subject": str((article or {}).get("title") or ""),
+            "min_score": publish_min[pid],
+        }
     return out
 
 
@@ -154,7 +177,7 @@ def schedules_page(request: Request):
 
     # One readiness lookup per project with at least one enabled, active schedule
     # (a paused or inactive-project row will not fire, so its forecast is moot).
-    # ponytail: ~3 lookups per project, never per row — fine at this product's
+    # ponytail: ≤4 lookups per project, never per row — fine at this product's
     # scale; paginate the table if a deployment ever runs hundreds of projects.
     wants: dict[str, set[str]] = {}
     for sched in schedules:
@@ -162,11 +185,7 @@ def schedules_page(request: Request):
         project = projects.get(sched.get("project") or "")
         if sched.get("enabled") and kind in KIND_LABELS and _project_active(project):
             wants.setdefault(str(sched["project"]), set()).add(kind)
-    readiness = (
-        fanout({pid: partial(_readiness, pb, pid, kinds) for pid, kinds in wants.items()})
-        if wants
-        else {}
-    )
+    readiness = _readiness(pb, wants) if wants else {}
 
     now = now_utc()
     rows = [

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Callable
 from functools import partial
 from typing import Any
 
@@ -145,44 +146,83 @@ def dashboard_extra(
 
 
 def project_overviews(pb: Any, projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Small, user-facing summary for each visible website."""
+    """Small, user-facing summary for each visible website.
 
-    def one(project: dict[str, Any]) -> dict[str, Any]:
-        pid = project.get("id") or ""
-        topics = TopicRepo(pb)
-        articles = ArticleRepo(pb)
-        return {
+    All per-project counts are independent, so flatten them into a single
+    fanout wave (one round trip per project instead of seven serial queries).
+    """
+    topics = TopicRepo(pb)
+    articles = ArticleRepo(pb)
+    tasks: dict[str, Callable[[], Any]] = {}
+    for idx, project in enumerate(projects):
+        pid = str(project.get("id") or "")
+        tasks[f"{idx}:planned"] = partial(topics.count_by_status, pid, "planned")
+        tasks[f"{idx}:writing"] = partial(
+            articles.count,
+            filter=f'project="{pid}" && (status="generating" || status="outline_ready")',
+        )
+        tasks[f"{idx}:review"] = partial(
+            articles.count,
+            filter=f'project="{pid}" && (status="review" || status="approved")',
+        )
+        tasks[f"{idx}:published"] = partial(
+            articles.count, filter=f'project="{pid}" && status="published"'
+        )
+        tasks[f"{idx}:failed_articles"] = partial(_failed_articles, pb, pid)
+        tasks[f"{idx}:failed_topics"] = partial(_failed_topics, pb, pid)
+        tasks[f"{idx}:failed_jobs"] = partial(_failed_jobs, pb, pid)
+    results = fanout(tasks) if tasks else {}
+    return [
+        {
             **project,
-            "planned": topics.count_by_status(pid, "planned"),
-            "writing": articles.count(
-                filter=f'project="{pid}" && (status="generating" || status="outline_ready")'
+            "planned": results[f"{idx}:planned"],
+            "writing": results[f"{idx}:writing"],
+            "review": results[f"{idx}:review"],
+            "published": results[f"{idx}:published"],
+            "attention": _attention_from_rows(
+                results[f"{idx}:failed_articles"],
+                results[f"{idx}:failed_topics"],
+                results[f"{idx}:failed_jobs"],
             ),
-            "review": articles.count(
-                filter=f'project="{pid}" && (status="review" || status="approved")'
-            ),
-            "published": articles.count(filter=f'project="{pid}" && status="published"'),
-            "attention": _attention_count(pb, pid),
         }
+        for idx, project in enumerate(projects)
+    ]
 
-    return list(fanout({str(p.get("id")): partial(one, p) for p in projects}).values())
+
+def _failed_articles(pb: Any, project_id: str) -> list[dict[str, Any]]:
+    return ArticleRepo(pb).list_records(
+        filter=f'project="{project_id}" && status="failed"', fields="id", per_page=200
+    )
 
 
-def _attention_count(pb: Any, project_id: str) -> int:
+def _failed_topics(pb: Any, project_id: str) -> list[dict[str, Any]]:
+    return TopicRepo(pb).list_records(
+        filter=f'project="{project_id}" && status="failed"',
+        fields="id,articleId",
+        per_page=200,
+    )
+
+
+def _failed_jobs(pb: Any, project_id: str) -> list[dict[str, Any]]:
+    return JobRepo(pb).list_records(
+        filter=f'project="{project_id}" && status="failed"',
+        fields="entityType,entityId",
+        per_page=200,
+    )
+
+
+def _attention_from_rows(
+    failed_articles: list[dict[str, Any]],
+    failed_topics: list[dict[str, Any]],
+    failed_jobs: list[dict[str, Any]],
+) -> int:
     """Work that still needs a human in this project.
 
     Counts *artifacts* that are failed, not failed job rows: a single broken
     article used to add one per attempt (its image job, the publish that gave
     up waiting, …), and the count never dropped after the article was fixed.
     """
-    from app.repositories.jobs import JobRepo
-
-    failed_articles = ArticleRepo(pb).list_records(
-        filter=f'project="{project_id}" && status="failed"', fields="id", per_page=200
-    )
     article_ids = {str(row.get("id")) for row in failed_articles}
-    failed_topics = TopicRepo(pb).list_records(
-        filter=f'project="{project_id}" && status="failed"', fields="id,articleId", per_page=200
-    )
     # A failed topic behind a failed article is the same problem, counted once.
     extra_topics = [
         row for row in failed_topics if str(row.get("articleId") or "") not in article_ids
@@ -191,17 +231,24 @@ def _attention_count(pb: Any, project_id: str) -> int:
     # publishing maintenance…) each still need attention; jobs that only point at
     # an artifact through their payload are covered by that artifact's state.
     orphan_refs: set[tuple[str, str]] = set()
-    for row in JobRepo(pb).list_records(
-        filter=f'project="{project_id}" && status="failed"',
-        fields="entityType,entityId",
-        per_page=200,
-    ):
+    for row in failed_jobs:
         entity_type = str(row.get("entityType") or "")
         entity_id = str(row.get("entityId") or "")
         if entity_type in ("article", "topic") or not entity_id:
             continue
         orphan_refs.add((entity_type, entity_id))
     return len(article_ids) + len(extra_topics) + len(orphan_refs)
+
+
+def _attention_count(pb: Any, project_id: str) -> int:
+    rows = fanout(
+        {
+            "articles": partial(_failed_articles, pb, project_id),
+            "topics": partial(_failed_topics, pb, project_id),
+            "jobs": partial(_failed_jobs, pb, project_id),
+        }
+    )
+    return _attention_from_rows(rows["articles"], rows["topics"], rows["jobs"])
 
 
 def _active_workers(pb: Any) -> int:

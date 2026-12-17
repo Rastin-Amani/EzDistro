@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import time
+from functools import partial
 from typing import Any
 
 from fastapi import APIRouter, Form, Request
@@ -26,7 +27,7 @@ from app.repositories.projects import ProjectSettingsRepo
 from app.repositories.schedules import ScheduleRepo
 from app.repositories.search_console import OpportunityRepo
 from app.templates import templates
-from app.utils import error_response, success_response
+from app.utils import error_response, fanout, success_response
 
 router = APIRouter()
 
@@ -59,20 +60,49 @@ def _summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
 def opportunities_tab_context(pb: Any, project_id: str) -> dict[str, Any]:
     from app.services import search_console as sc
 
-    settings = ProjectSettingsRepo(pb).get_for_project(project_id)
-    sync_state = settings.get("searchConsole") or {}
-    opportunities = OpportunityRepo(pb).list_records(
-        filter=f'project="{project_id}" && status!="done"',
-        sort="-created",
-        per_page=100,
+    loaded = fanout(
+        {
+            "settings": lambda: ProjectSettingsRepo(pb).get_for_project(project_id),
+            "opportunities": lambda: OpportunityRepo(pb).list_records(
+                filter=f'project="{project_id}" && status!="done"',
+                sort="-created",
+                per_page=100,
+            ),
+            "integration": partial(
+                IntegrationRepo(pb).get_active, project_id, sc.SEARCH_CONSOLE_CATEGORY
+            ),
+            "schedule": lambda: ScheduleRepo(pb).first(
+                filter=f'project="{project_id}" && kind="search_console"'
+            ),
+        }
     )
-    articles = {
-        str(row["id"]): row
-        for row in ArticleRepo(pb).list_all(
-            filter=f'project="{project_id}" && status="published"',
-            fields="id,title,wordpressUrl,slug",
+    settings = loaded["settings"]
+    sync_state = settings.get("searchConsole") or {}
+    opportunities = loaded["opportunities"]
+    article_ids = list(
+        dict.fromkeys(str(row.get("article") or "") for row in opportunities if row.get("article"))
+    )
+    articles: dict[str, dict[str, Any]] = {}
+    if article_ids:
+        repo = ArticleRepo(pb)
+        terms = [f'id="{aid}"' for aid in article_ids]
+        for start in range(0, len(terms), 40):
+            chunk = terms[start : start + 40]
+            for row in repo.list_records(
+                filter=f'project="{project_id}" && status="published" && ('
+                + " || ".join(chunk)
+                + ")",
+                sort="id",
+                per_page=len(chunk),
+                fields="id,title,wordpressUrl",
+            ):
+                articles[str(row.get("id") or "")] = row
+    opportunities.sort(
+        key=lambda row: (
+            SEVERITY_ORDER.get(str(row.get("severity") or "medium"), 1),
+            str(row.get("created") or ""),
         )
-    }
+    )
     rows: list[dict[str, Any]] = []
     for opportunity in opportunities:
         article = articles.get(str(opportunity.get("article") or "")) or {}
@@ -80,36 +110,40 @@ def opportunities_tab_context(pb: Any, project_id: str) -> dict[str, Any]:
         proposal = change.get("proposal") or {}
         rows.append(
             {
-                **opportunity,
+                "id": opportunity.get("id"),
+                "article": opportunity.get("article"),
+                "kind": opportunity.get("kind"),
+                "severity": opportunity.get("severity"),
+                "status": opportunity.get("status"),
+                "evidence": opportunity.get("evidence") or {},
                 "articleTitle": article.get("title") or "",
                 "articleUrl": article.get("wordpressUrl") or "",
                 "kindLabel": KIND_LABELS.get(str(opportunity.get("kind") or ""), "Opportunity"),
                 "proposalReady": bool(proposal),
                 "proposalApplied": bool(proposal.get("appliedAt")),
                 "proposalNoChange": bool(change.get("noChange")),
-                "proposalSections": len(proposal.get("sections") or []),
+                "proposal": {
+                    "notes": str(proposal.get("notes") or ""),
+                    "appliedAt": proposal.get("appliedAt"),
+                }
+                if proposal
+                else {},
                 "verification": (proposal.get("verification") or change.get("verification") or {}),
             }
         )
-    rows.sort(
-        key=lambda row: (
-            SEVERITY_ORDER.get(str(row.get("severity") or "medium"), 1),
-            str(row.get("created") or ""),
-        )
-    )
-    integration = IntegrationRepo(pb).get_active(project_id, sc.SEARCH_CONSOLE_CATEGORY)
+    integration = loaded["integration"]
     config = (integration or {}).get("configuration") or {}
-    schedule = ScheduleRepo(pb).first(filter=f'project="{project_id}" && kind="search_console"')
+    gsc_connected, gsc_configured = sc.connection_state(integration)
     return {
         "opportunity_rows": rows,
         "opportunity_summary": _summary(rows),
         "opportunity_kind_labels": KIND_LABELS,
-        "gsc_connected": sc.connected(pb, project_id),
-        "gsc_configured": sc.client_configured(pb, project_id),
+        "gsc_connected": gsc_connected,
+        "gsc_configured": gsc_configured,
         "gsc_property": str(config.get("property") or sync_state.get("property") or ""),
-        "gsc_sites": sc.sites_for(pb, project_id),
+        "gsc_sites": sc.sites_from_integration(integration),
         "gsc_state": sync_state,
-        "gsc_schedule": schedule,
+        "gsc_schedule": loaded["schedule"],
         "gsc_health": (integration or {}).get("healthStatus") or "unknown",
     }
 

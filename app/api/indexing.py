@@ -9,6 +9,7 @@ offers for ordinary content.
 from __future__ import annotations
 
 import contextlib
+from functools import partial
 from typing import Any
 
 from fastapi import APIRouter, Form, Request
@@ -35,7 +36,7 @@ from app.repositories.integrations import IntegrationRepo
 from app.repositories.jobs import JobRepo
 from app.services import search_engines
 from app.services.secrets import get_secrets_service
-from app.utils import error_response, toast_response
+from app.utils import error_response, fanout, toast_response
 
 router = APIRouter()
 
@@ -393,12 +394,21 @@ def download_key_file(request: Request, project_id: str):
 # ---------------------------------------------------------------------------
 def tab_context(pb: Any, project_id: str) -> dict[str, Any]:
     """Everything the Index Now tab renders: config, key file, submissions."""
-    config = load_config(pb, project_id)
-    jobs = JobRepo(pb).list_records(
-        filter=f'project="{project_id}" && type="{search_engines.JOB_TYPE}"',
-        sort="-created",
-        per_page=25,
+    published_filter = f'project="{project_id}" && status="published" && wordpressUrl != ""'
+    loaded = fanout(
+        {
+            "config": lambda: load_config(pb, project_id),
+            "jobs": lambda: JobRepo(pb).list_records(
+                filter=f'project="{project_id}" && type="{search_engines.JOB_TYPE}"',
+                sort="-created",
+                per_page=25,
+            ),
+            "published": lambda: _published_urls(pb, project_id),
+            "published_total": partial(ArticleRepo(pb).count, filter=published_filter),
+            "publisher": lambda: IntegrationRepo(pb).get_active(project_id, "publisher"),
+        }
     )
+    config = loaded["config"]
     key = str(config.get("key") or "")
     host = str(config.get("host") or "")
     key_host = url_host(str(config.get("key_location") or ""))
@@ -409,10 +419,7 @@ def tab_context(pb: Any, project_id: str) -> dict[str, Any]:
         key_url = IndexNowClient(
             host=host, key=key, key_location=str(config.get("key_location") or "")
         ).key_url
-    published = _published_urls(pb, project_id)
-    published_total = ArticleRepo(pb).count(
-        filter=f'project="{project_id}" && status="published" && wordpressUrl != ""'
-    )
+    default_host, site_url = search_engines.publisher_site_from_integration(loaded["publisher"])
     gsc_prop = str(config.get("gsc_property") or "") or (f"sc-domain:{host}" if host else "")
     return {
         "index_now": config,
@@ -425,15 +432,15 @@ def tab_context(pb: Any, project_id: str) -> dict[str, Any]:
         # another host (www vs bare, a CDN) is rejected — surface it up front.
         "index_now_key_host": key_host,
         "index_now_mismatch": bool(key_host) and key_host != host,
-        "index_now_default_host": search_engines.publisher_host(pb, project_id),
-        "index_now_site_url": search_engines.publisher_site_url(pb, project_id),
+        "index_now_default_host": default_host,
+        "index_now_site_url": site_url,
         "index_now_default_endpoint": DEFAULT_ENDPOINT,
         # What the Google buttons pass as the Search Console property.
         "index_now_gsc_property": gsc_prop,
         "index_now_gsc_home": gsc_property_link(gsc_prop) if gsc_prop else "",
-        "index_now_jobs": jobs,
-        "index_now_published": published,
-        "index_now_published_total": published_total,
+        "index_now_jobs": loaded["jobs"],
+        "index_now_published": loaded["published"],
+        "index_now_published_total": loaded["published_total"],
     }
 
 

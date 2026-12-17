@@ -80,39 +80,69 @@ def _optional(read: Any, *, fallback: Any, section: str) -> Any:
 def distribution_tab_context(pb: Any, project_id: str, *, status: str = "") -> dict[str, Any]:
     opportunities = DistributionOpportunityRepo(pb)
     campaigns = DistributionCampaignRepo(pb)
-    counts = fanout(
-        {name: partial(opportunities.count_status, project_id, name) for name in dist.STATUSES}
-    )
     chosen = status if status in dist.STATUSES else ""
-    rows = opportunities.list_for_project(
-        project_id,
-        statuses=(chosen,) if chosen else OPEN_STATUSES,
-        per_page=100,
+    tasks: dict[str, Any] = {
+        f"count:{name}": partial(opportunities.count_status, project_id, name)
+        for name in dist.STATUSES
+    }
+    tasks.update(
+        {
+            "rows": lambda: opportunities.list_for_project(
+                project_id,
+                statuses=(chosen,) if chosen else OPEN_STATUSES,
+                per_page=100,
+                fields=(
+                    "id,campaign,draftHeadline,headline,destinationName,platform,"
+                    "platformAccount,pageTitle,publishState,status,dependency"
+                ),
+            ),
+            "campaigns": lambda: campaigns.list_for_project(
+                project_id,
+                per_page=40,
+                fields="id,title,mode,scopeType,status,lastRunAt",
+            ),
+            "connections": lambda: _optional(
+                lambda: parasite_service.connections(pb, project_id),
+                fallback=[],
+                section="parasite_connections",
+            ),
+            "pages": lambda: _optional(
+                lambda: ParasitePageRepo(pb).list_for_project(
+                    project_id, fields="kind,url,title,suitable,reason"
+                ),
+                fallback=[],
+                section="parasite_pages",
+            ),
+            "published": lambda: opportunities.list_for_project(
+                project_id,
+                statuses=("published",),
+                per_page=30,
+                fields=(
+                    "id,campaign,draftHeadline,headline,platform,platformAccount,"
+                    "verificationStatus,observedRel,publishedUrl,publicationId,publishedAt"
+                ),
+            ),
+            "settings": lambda: service.distribution_settings(pb, project_id),
+        }
     )
-    campaign_rows = campaigns.list_for_project(project_id, per_page=40)
+    loaded = fanout(tasks)
+    counts = {name: loaded[f"count:{name}"] for name in dist.STATUSES}
+    rows = loaded["rows"]
+    campaign_rows = loaded["campaigns"]
     titles = {str(row.get("id") or ""): row.get("title") or "Distribution" for row in campaign_rows}
     for row in rows:
         row["campaignTitle"] = titles.get(str(row.get("campaign") or ""), "")
-    connections = _optional(
-        lambda: parasite_service.connections(pb, project_id),
-        fallback=[],
-        section="parasite_connections",
-    )
-    pages = _optional(
-        lambda: ParasitePageRepo(pb).list_for_project(project_id),
-        fallback=[],
-        section="parasite_pages",
-    )
+    pages = loaded["pages"]
     return {
         "distribution_counts": counts,
         "distribution_rows": rows,
-        "parasite_published": opportunities.list_for_project(
-            project_id, statuses=("published",), per_page=30
-        ),
+        "parasite_published": loaded["published"],
         "distribution_filter": chosen,
         "distribution_campaigns": campaign_rows,
-        "distribution_settings": service.distribution_settings(pb, project_id),
-        "parasite_connections": [parasite_service.connection_public(row) for row in connections],
+        "distribution_settings": loaded["settings"],
+        "parasite_connections": [
+            parasite_service.connection_public(row) for row in loaded["connections"]
+        ],
         "parasite_pages": pages,
         "parasite_page_count": len(pages),
         **parasite_static_context(),

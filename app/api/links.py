@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import time
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any
 
 from fastapi import APIRouter, Form, Request
@@ -30,7 +31,7 @@ from app.repositories.link_fixes import LinkFixRepo
 from app.repositories.projects import ProjectSettingsRepo
 from app.repositories.revisions import ArticleRevisionRepo
 from app.templates import templates
-from app.utils import error_response, success_response
+from app.utils import error_response, fanout, success_response
 
 router = APIRouter()
 
@@ -38,7 +39,11 @@ FILTERS = ("", "issues", "unverified", "stale")
 
 
 def _latest_fixes(pb: Any, project_id: str) -> dict[str, dict[str, Any]]:
-    fixes = LinkFixRepo(pb).list_all(filter=f'project="{project_id}"', sort="-created")
+    fixes = LinkFixRepo(pb).list_all(
+        filter=f'project="{project_id}"',
+        sort="-created",
+        fields="id,article,status,reason,plan",
+    )
     latest: dict[str, dict[str, Any]] = {}
     for fix in fixes:
         latest.setdefault(str(fix.get("article") or ""), fix)
@@ -48,14 +53,17 @@ def _latest_fixes(pb: Any, project_id: str) -> dict[str, dict[str, Any]]:
 def links_tab_context(pb: Any, project_id: str, *, filter: str = "") -> dict[str, Any]:
     """Summary cards + one row per published article (cheap fields only)."""
     chosen = filter if filter in FILTERS else ""
-    latest = _latest_fixes(pb, project_id)
-    articles = ArticleRepo(pb).list_all(
-        filter=f'project="{project_id}" && status="published"',
-        fields=(
-            "id,title,slug,wordpressUrl,linkAuditedAt,linkIssueCount,wordCount,"
-            "syncStatus,wordpressPostId"
-        ),
+    loaded = fanout(
+        {
+            "latest": partial(_latest_fixes, pb, project_id),
+            "articles": lambda: ArticleRepo(pb).list_all(
+                filter=f'project="{project_id}" && status="published"',
+                fields="id,title,slug,wordpressUrl,linkAuditedAt,linkIssueCount",
+            ),
+        }
     )
+    latest = loaded["latest"]
+    articles = loaded["articles"]
     cutoff = (datetime.now(UTC) - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S.000Z")
     rows: list[dict[str, Any]] = []
     for article in articles:
@@ -64,7 +72,7 @@ def links_tab_context(pb: Any, project_id: str, *, filter: str = "") -> dict[str
         counts = plan.get("counts") or {}
         row = {
             **article,
-            "latestFix": fix,
+            "latestFix": {"id": str(fix.get("id") or "")} if fix else None,
             "fixStatus": str((fix or {}).get("status") or ""),
             "inlineLinks": int(plan.get("inlineLinks") or 0),
             "relatedLinks": int(plan.get("relatedLinks") or 0),
@@ -106,7 +114,11 @@ def links_tab_context(pb: Any, project_id: str, *, filter: str = "") -> dict[str
         "link_summary": summary,
         "link_filter": chosen,
         "link_fixes": [
-            fix
+            {
+                "id": str(fix.get("id") or ""),
+                "status": str(fix.get("status") or ""),
+                "reason": str(fix.get("reason") or ""),
+            }
             for fix in latest.values()
             if str(fix.get("status") or "") in ("unverified", "planned")
         ][:20],

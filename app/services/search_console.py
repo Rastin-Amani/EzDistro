@@ -88,21 +88,26 @@ def credentials(pb: Any, project_id: str) -> dict[str, str]:
     }
 
 
+def connection_state(integration: dict[str, Any] | None) -> tuple[bool, bool]:
+    """(connected, client_configured) from an already-loaded integration row."""
+    if not integration:
+        return False, False
+    config = integration.get("configuration") or {}
+    client_id = str(config.get("client_id") or "")
+    try:
+        stored = _decrypt_secrets(integration)
+    except PermanentError:
+        return False, False
+    return bool(stored.get("refresh_token")), bool(client_id and stored.get("client_secret"))
+
+
 def client_configured(pb: Any, project_id: str) -> bool:
     """Read-only probe used by page renders — never raises."""
-    try:
-        creds = credentials(pb, project_id)
-    except PermanentError:
-        return False
-    return bool(creds.get("client_id") and creds.get("client_secret"))
+    return connection_state(_integration(pb, project_id))[1]
 
 
 def connected(pb: Any, project_id: str) -> bool:
-    try:
-        creds = credentials(pb, project_id)
-    except PermanentError:
-        return False
-    return bool(creds.get("refresh_token"))
+    return connection_state(_integration(pb, project_id))[0]
 
 
 def property_for(pb: Any, project_id: str) -> str:
@@ -118,9 +123,8 @@ def property_for(pb: Any, project_id: str) -> str:
     return str(state.get("property") or "")
 
 
-def sites_for(pb: Any, project_id: str) -> list[dict[str, str]]:
-    integration = _integration(pb, project_id) or {}
-    sites = (integration.get("configuration") or {}).get("sites") or []
+def sites_from_integration(integration: dict[str, Any] | None) -> list[dict[str, str]]:
+    sites = ((integration or {}).get("configuration") or {}).get("sites") or []
     return [
         {
             "siteUrl": str(item.get("siteUrl") or ""),
@@ -129,6 +133,10 @@ def sites_for(pb: Any, project_id: str) -> list[dict[str, str]]:
         for item in sites
         if isinstance(item, dict) and item.get("siteUrl")
     ]
+
+
+def sites_for(pb: Any, project_id: str) -> list[dict[str, str]]:
+    return sites_from_integration(_integration(pb, project_id))
 
 
 def redirect_uri(request_base: str, *, pb: Any = None, project_id: str = "") -> str:

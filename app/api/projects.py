@@ -666,7 +666,11 @@ def _tab_context(
         context["status_filter"] = status or ""
         context["q"] = q
     elif tab == "articles":
-        context["articles"] = ArticleRepo(pb).list_for_project(project_id, per_page=50)
+        context["articles"] = ArticleRepo(pb).list_for_project(
+            project_id,
+            per_page=50,
+            fields="id,title,status,wordCount,updated,wordpressUrl",
+        )
     elif tab == "links":
         from app.api.links import links_tab_context
 
