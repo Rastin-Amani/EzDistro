@@ -7,6 +7,29 @@ release builds on. Format is based on [Keep a Changelog](https://keepachangelog.
 > `APP_VERSION` in `app/config.py` tracks the release tag (env-overridable
 > app label).
 
+## [v1.36.0] — 2026-12-17
+
+### Added
+- **Svelte 5 + shadcn-svelte workspace UI.** New Vite + TypeScript frontend under
+  `frontend/` with shadcn-svelte primitives, Tailwind 4 theme tokens, Geist
+  typography, a dark palette and lazy-loaded page routes with a skeleton
+  fallback. The production bundle is committed under `app/static/ui/`.
+- **SPA shell and JSON page bridge.** `SpaMiddleware` serves the Svelte shell for
+  browser page navigations, while `/api/ui` exposes allowlisted page contexts
+  and mutations (mutations require `HX-Request`). Login context is exposed via
+  `ui_context`, and disabled accounts get stale `pb_auth` cookies cleared.
+- **Multi-stage frontend Docker build.** The Dockerfile builds `frontend/` in a
+  Node stage and copies fresh Vite assets into the Python image; `.dockerignore`
+  keeps `node_modules`, `dist` and the prebuilt bundle out of the build context.
+
+### Changed
+- **Faster workspace page loads.** Repository list and count queries request
+  only needed fields (counts fetch just `id`), PocketBase gains composite
+  indexes for article and job list ordering, and dashboard, project tab,
+  schedule and links contexts fan independent reads out in parallel waves.
+  Search Console and publisher integration rows are loaded once per context,
+  and opportunity lookups fetch only the referenced published articles.
+
 ## [v1.35.0] — 2026-12-17
 
 ### Added
