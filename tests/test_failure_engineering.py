@@ -351,6 +351,53 @@ async def test_wp_duplicate_post_recovery_updates_orphan():
     assert article_after["wordpressPostId"] == orphan_id
 
 
+@pytest.mark.asyncio
+async def test_publish_same_slug_creates_distinct_post_instead_of_overwriting():
+    """Two articles with the same slug must never share one WordPress post.
+
+    The old slug-based crash recovery adopted the first article's live post on
+    the second article's publish, leaving both rows pointing at one post.
+    """
+    from app.services.publishing_service import handle_publish_article
+
+    ensure_registered()
+    pb = FakePocketBase(default_unique_fields())
+    project, topic, article = make_article_setup(pb)
+    registry = FakeRegistry()
+    job1 = make_job(
+        pb, project["id"], "publish_article", {"articleId": article["id"]}, "pub-slug-1"
+    )
+    from tests.failure_helpers import make_ctx
+
+    await handle_publish_article(make_ctx(pb, registry, job1))
+
+    topic2 = TopicRepo(pb).create(project=project["id"], title="T2", keyword="K2")
+    article2 = pb.collection("articles").create(
+        {
+            "project": project["id"],
+            "topicId": topic2["id"],
+            "title": "Another title",
+            "slug": article["slug"],
+            "status": "approved",
+            "finalHtml": "<h1>Title</h1><p>other content</p>",
+            "metaDescription": "Summary",
+            "wordCount": 10,
+            "outlineVersion": 1,
+        }
+    )
+    job2 = make_job(
+        pb, project["id"], "publish_article", {"articleId": article2["id"]}, "pub-slug-2"
+    )
+    await handle_publish_article(make_ctx(pb, registry, job2))
+
+    first = pb.collection("articles").get_one(article["id"])
+    second = pb.collection("articles").get_one(article2["id"])
+    assert first["wordpressPostId"] != second["wordpressPostId"]
+    assert second["slug"] == f"{article['slug']}-2"
+    assert registry.publisher.updated == []
+    assert len(registry.publisher.created) == 2
+
+
 # ---------------------------------------------------------------------------
 # PocketBase: temporary unavailability / stale job / worker crash
 # ---------------------------------------------------------------------------

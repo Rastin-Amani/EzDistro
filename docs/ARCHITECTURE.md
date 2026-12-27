@@ -449,9 +449,12 @@ Safe publishing (`app/services/publishing_service.py`):
    mode, timestamps, response metadata, errors), updated in place with the outcome,
    with a fresh request id.
 4. If the article already has a `wordpressPostId` → **UPDATE** that post (never
-   duplicate). Otherwise the adapter looks up an orphaned post by slug (recovery from
-   a crash between WP create and storing the id) and updates it; only if none exists
-   is a new post created, tagged with `ezdistro_article_id` / `ezdistro_request_id` meta.
+   duplicate), refusing when another article in the project already points at the same
+   post. Otherwise the article slug is made unique within the project first, then the
+   adapter looks up an orphaned post by slug (recovery from a crash between WP create
+   and storing the id) and updates it only when no other article owns that post; only
+   if none exists is a new post created, tagged with `ezdistro_article_id` /
+   `ezdistro_request_id` meta.
 5. Success records post id + URL on the article (plus the WordPress category);
    topic → `published`. In `publish` mode it then chains `index_document` (the live
    post joins the retrieval corpus immediately), `build_internal_links` (§6.9) and

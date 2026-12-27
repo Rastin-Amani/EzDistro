@@ -197,6 +197,22 @@ async def handle_publish_article(ctx: JobContext) -> dict[str, Any]:
 
         existing_wp_id = int(article.get("wordpressPostId") or 0)
         if existing_wp_id:
+            duplicate = articles.first(
+                filter=(
+                    f'project="{ctx.project_id}" && wordpressPostId={existing_wp_id}'
+                    f' && id!="{article_id}"'
+                )
+            )
+            if duplicate:
+                raise ProviderError(
+                    "another article already targets this WordPress post; reconcile before publishing",
+                    retryable=False,
+                    details={
+                        "article": article_id,
+                        "wordpressPostId": existing_wp_id,
+                        "otherArticle": str(duplicate.get("id") or ""),
+                    },
+                )
             # Safe publishing: UPDATE the existing post instead of creating a duplicate.
             result = await publisher.update_post(
                 existing_wp_id,
@@ -212,17 +228,42 @@ async def handle_publish_article(ctx: JobContext) -> dict[str, Any]:
                 {"postId": existing_wp_id, "requestId": request_id},
             )
         else:
+            slug = article.get("slug") or slugify(article.get("title") or "post")
+            # Two articles may be generated for the same keyword/title. WordPress
+            # would suffix the second slug, but the local row would keep the
+            # colliding slug — and crash recovery (`find_post_by_slug`) would
+            # later adopt the FIRST article's post and overwrite it. Make the
+            # local slug unique before any WordPress lookup or create.
+            base_slug = slug
+            suffix = 1
+            while articles.first(
+                filter=(f'project="{ctx.project_id}" && slug="{slug}" && id!="{article_id}"')
+            ):
+                suffix += 1
+                slug = f"{base_slug}-{suffix}"
+            if slug != (article.get("slug") or ""):
+                articles.update(article_id, {"slug": slug})
+                article["slug"] = slug
+
             # Crash-recovery: a previous attempt may have created the post but
             # died BEFORE the post id was stored. Find it by the article slug
-            # (WP REST `slug` filter) and UPDATE it instead of duplicating.
+            # (WP REST `slug` filter) and UPDATE it instead of duplicating —
+            # but never adopt a post another local article already owns.
             orphan = None
             find = getattr(publisher, "find_post_by_slug", None)
             if find is not None:
                 try:
-                    orphan = await find(
-                        article.get("slug") or slugify(article.get("title") or "post")
-                    )
+                    orphan = await find(slug)
                 except Exception:
+                    orphan = None
+            if orphan is not None and orphan.id:
+                owner = articles.first(
+                    filter=(
+                        f'project="{ctx.project_id}" && wordpressPostId={int(orphan.id)}'
+                        f' && id!="{article_id}"'
+                    )
+                )
+                if owner is not None:
                     orphan = None
             if orphan is not None and orphan.id:
                 result = await publisher.update_post(
@@ -230,7 +271,7 @@ async def handle_publish_article(ctx: JobContext) -> dict[str, Any]:
                     title=article.get("title") or ("Untitled"),
                     html=html,
                     status=mode,
-                    slug=article.get("slug") or slugify(article.get("title") or "post"),
+                    slug=slug,
                     excerpt=article.get("metaDescription") or "",
                     categories=categories,
                 )
@@ -244,7 +285,7 @@ async def handle_publish_article(ctx: JobContext) -> dict[str, Any]:
                     title=article.get("title") or ("Untitled"),
                     html=html,
                     status=mode,
-                    slug=article.get("slug") or slugify(article.get("title") or "post"),
+                    slug=slug,
                     meta={"ezdistro_article_id": article_id, "ezdistro_request_id": request_id},
                     excerpt=article.get("metaDescription") or "",
                     categories=categories,
