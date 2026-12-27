@@ -7,6 +7,18 @@ release builds on. Format is based on [Keep a Changelog](https://keepachangelog.
 > `APP_VERSION` in `app/config.py` tracks the release tag (env-overridable
 > app label).
 
+## [v1.36.2] — 2026-12-27
+
+### Fixed
+- **Publishing a second article with the same slug overwrote the first article's
+  live WordPress post.** Crash recovery looked up a post by slug and adopted it
+  without checking ownership, leaving two local articles pointing at one WordPress
+  post; link repair then correctly refused to write either. New publishes now get
+  a unique local slug suffix before any lookup/create, orphan recovery never adopts
+  a post another article already owns, and updates refuse a shared post id. Existing
+  duplicate rows were detached from WordPress and the failed link repair was retried
+  and verified by read-back.
+
 ## [v1.36.1] — 2026-12-17
 
 ### Fixed
