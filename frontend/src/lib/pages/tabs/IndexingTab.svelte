@@ -78,7 +78,7 @@
 
 	{#snippet stat(label: string, value: unknown, tone: string)}
 		<div class="surface min-w-0 p-4">
-			<p class="mono-label text-[0.65rem] text-muted-foreground">{label}</p>
+			<p class="mono-label text-xs text-muted-foreground">{label}</p>
 			<p class={`mt-1 text-2xl font-extrabold tabular-nums ${tone}`}>{locInt(value ?? 0)}</p>
 		</div>
 	{/snippet}
@@ -91,7 +91,7 @@
 				</summary>
 				<div class="overflow-x-auto border-t border-border p-5">
 					<table class="w-full text-sm">
-						<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+						<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 							<tr>
 								<th class="px-3 py-2 font-medium">Provider</th>
 								<th class="px-3 py-2 font-medium">Model</th>
@@ -143,7 +143,7 @@
 			</div>
 			<div class="mt-3 overflow-x-auto">
 				<table class="w-full text-sm">
-					<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+					<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 						<tr>
 							<th class="px-3 py-2 font-medium">Status</th>
 							<th class="px-3 py-2 font-medium">Type</th>
@@ -198,7 +198,7 @@
 			</div>
 			<div class="overflow-x-auto">
 				<table class="w-full text-sm">
-					<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+					<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 						<tr>
 							<th class="px-3 py-2 font-medium">Title</th>
 							<th class="px-3 py-2 font-medium">Source</th>

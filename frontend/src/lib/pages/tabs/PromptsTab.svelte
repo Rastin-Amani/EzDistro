@@ -203,14 +203,14 @@
 					</form>
 
 					{#if testError}
-						<div class="mt-3 flex items-start gap-2 rounded-[10px] border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+						<div class="mt-3 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
 							<CircleAlert class="mt-0.5 size-3.5 shrink-0" />
 							{testError}
 						</div>
 					{/if}
 
 					{#if testResult}
-						<div class="mt-3 flex flex-col gap-3 rounded-[10px] border border-border p-3 text-xs">
+						<div class="mt-3 flex flex-col gap-3 rounded-lg border border-border p-3 text-xs">
 							<div class="flex flex-wrap items-center gap-2">
 								<Badge variant="secondary" class={testResult.validation?.ok === true ? "bg-success/12 text-success" : testResult.validation?.ok === false ? "bg-destructive/10 text-destructive" : ""}>
 									{#if testResult.validation?.ok === true}<CheckCircle2 class="mr-1 size-3.5" />{/if}
@@ -229,11 +229,11 @@
 							{/if}
 							<div>
 								<p class="mb-1 font-bold text-muted-foreground">Rendered prompt</p>
-								<pre class="max-h-48 overflow-auto whitespace-pre-wrap rounded-[8px] bg-muted/60 p-3 font-mono text-[0.7rem] leading-relaxed" dir="auto">{testResult.rendered ?? ""}</pre>
+								<pre class="max-h-48 overflow-auto whitespace-pre-wrap rounded-md bg-muted/60 p-3 font-mono text-xs leading-relaxed" dir="auto">{testResult.rendered ?? ""}</pre>
 							</div>
 							<div>
 								<p class="mb-1 font-bold text-muted-foreground">Model response</p>
-								<pre class="max-h-64 overflow-auto whitespace-pre-wrap rounded-[8px] bg-muted/60 p-3 font-mono text-[0.7rem] leading-relaxed" dir="auto">{testResult.response ?? ""}</pre>
+								<pre class="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-muted/60 p-3 font-mono text-xs leading-relaxed" dir="auto">{testResult.response ?? ""}</pre>
 							</div>
 						</div>
 					{/if}
@@ -244,9 +244,9 @@
 			{#if versions.length > 1}
 				<details class="border-t border-border pt-3" open>
 					<summary class="cursor-pointer select-none text-xs font-medium text-muted-foreground">Version history ({versions.length})</summary>
-					<div class="mt-3 overflow-x-auto rounded-[10px] border border-border">
+					<div class="mt-3 overflow-x-auto rounded-lg border border-border">
 						<table class="w-full text-xs">
-							<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+							<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 								<tr>
 									<th class="px-3 py-2 font-medium">Version</th>
 									<th class="px-3 py-2 font-medium">Author</th>
@@ -263,9 +263,9 @@
 										<td class="hidden whitespace-nowrap px-3 py-2 text-muted-foreground sm:table-cell">{locDt(v.created)}</td>
 										<td class="px-3 py-2">
 											{#if v.active}
-												<Badge variant="secondary" class="bg-success/12 text-success text-[0.65rem]">Active</Badge>
+												<Badge variant="secondary" class="bg-success/12 text-success text-xs">Active</Badge>
 											{:else}
-												<Badge variant="secondary" class="text-[0.65rem]">Inactive</Badge>
+												<Badge variant="secondary" class="text-xs">Inactive</Badge>
 											{/if}
 										</td>
 										<td class="whitespace-nowrap px-3 py-2">
@@ -308,11 +308,11 @@
 	{#if compareCtx}
 		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 			{#each [compareCtx.va, compareCtx.vb] as v, i (i)}
-				<div class="min-w-0 rounded-[10px] border border-border p-3">
+				<div class="min-w-0 rounded-lg border border-border p-3">
 					<p class="mb-1 text-xs font-bold">
 						Version v{v?.version ?? "?"} <span class="font-normal text-muted-foreground">{v?.created ? locDt(v.created) : ""}</span>
 					</p>
-					<pre class="max-h-96 overflow-auto whitespace-pre-wrap rounded-[8px] bg-muted/60 p-3 font-mono text-xs" dir="auto">{v?.content ?? "—"}</pre>
+					<pre class="max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-muted/60 p-3 font-mono text-xs" dir="auto">{v?.content ?? "—"}</pre>
 				</div>
 			{/each}
 		</div>

@@ -48,7 +48,7 @@
 					<div class="min-w-0 flex-1">
 						<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
 							<StatusBadge status={e.eventType} label={String(e.eventType ?? "event")} />
-							<p class="min-w-0 break-words text-sm leading-relaxed text-foreground/85">{e.message || "—"}</p>
+							<p class="min-w-0 break-words text-sm leading-relaxed text-foreground">{e.message || "—"}</p>
 						</div>
 					</div>
 					<div class="flex flex-none items-center gap-2">
@@ -58,7 +58,7 @@
 								<pre class="absolute end-0 top-full z-30 mt-1 max-h-60 w-80 max-w-[calc(100vw-2rem)] overflow-auto rounded-xl border border-border bg-popover p-3 font-mono text-xs text-popover-foreground shadow-lg">{JSON.stringify(e.metadata, null, 2)}</pre>
 							</details>
 						{/if}
-						<span class="whitespace-nowrap text-[0.7rem] tabular-nums text-muted-foreground">{locDt(e.created)}</span>
+						<span class="whitespace-nowrap text-xs tabular-nums text-muted-foreground">{locDt(e.created)}</span>
 					</div>
 				</li>
 			{/each}

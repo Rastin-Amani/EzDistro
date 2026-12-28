@@ -132,29 +132,29 @@
 		<div class="flex flex-col gap-4 p-5">
 			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 				<div class="flex flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Cover provider</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Cover provider</span>
 					<SelectField bind:value={f.image_cover_provider} options={[{ value: "", label: "— Select a connection —" }, ...coverOpts]} onchange={(v) => providerChanged("cover", v)} />
 					{#if !coverOpts.length}<span class="text-xs text-muted-foreground">No image connection yet — add one on the Connections tab.</span>{/if}
 				</div>
 				<label class="flex flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Cover model</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Cover model</span>
 					<Input bind:value={f.image_cover_model} dir="ltr" placeholder="gemini-3-pro-image" />
 				</label>
 				<div class="flex flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">In-text image provider</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">In-text image provider</span>
 					<SelectField bind:value={f.image_interior_provider} options={[{ value: "", label: "— Select a connection —" }, ...interiorOpts]} onchange={(v) => providerChanged("interior", v)} />
 					{#if !interiorOpts.length}<span class="text-xs text-muted-foreground">No image connection yet — add one on the Connections tab.</span>{/if}
 				</div>
 				<label class="flex flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">In-text image model</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">In-text image model</span>
 					<Input bind:value={f.image_interior_model} dir="ltr" placeholder="flux-2-klein-9b" />
 				</label>
 				<div class="flex flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Fallback provider (optional)</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Fallback provider (optional)</span>
 					<SelectField bind:value={f.image_fallback_provider} options={[{ value: "", label: "No fallback" }, ...fallbackOpts]} onchange={(v) => providerChanged("fallback", v)} />
 				</div>
 				<label class="flex flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Fallback model</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Fallback model</span>
 					<Input bind:value={f.image_fallback_model} dir="ltr" placeholder="Empty = no fallback" />
 				</label>
 			</div>
@@ -167,45 +167,45 @@
 				{#if advancedOpen}
 					<div class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Cover aspect ratio</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Cover aspect ratio</span>
 							<Input bind:value={f.image_cover_aspect_ratio} placeholder="16:9" />
 							<span class="text-xs text-muted-foreground">e.g. 16:9</span>
 						</label>
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">In-text image aspect ratio</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">In-text image aspect ratio</span>
 							<Input bind:value={f.image_interior_aspect_ratio} placeholder="16:9" />
 							<span class="text-xs text-muted-foreground">e.g. 4:3</span>
 						</label>
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Minimum cover width (px)</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Minimum cover width (px)</span>
 							<Input type="number" bind:value={f.image_cover_min_width} />
 							<span class="text-xs leading-relaxed text-muted-foreground">At least 1200 recommended for SEO and Google Discover.</span>
 						</label>
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Max in-text images</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Max in-text images</span>
 							<Input type="number" bind:value={f.image_max_interior_images} />
 							<span class="text-xs leading-relaxed text-muted-foreground">Hard cap; density adapts to the article length.</span>
 						</label>
 					</div>
 					<div class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Max retries</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Max retries</span>
 							<Input type="number" bind:value={f.image_max_retries} />
 							<span class="text-xs leading-relaxed text-muted-foreground">Values below 48 are raised to 48 so a provider outage does not fail the article.</span>
 						</label>
 						<div class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Optimization format</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Optimization format</span>
 							<SelectField bind:value={f.image_optimization_format} options={formatOptions} />
 							<span class="text-xs leading-relaxed text-muted-foreground">AVIF when the server supports it; otherwise WebP.</span>
 						</div>
 						<div class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Image prompt language</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Image prompt language</span>
 							<SelectField bind:value={f.image_prompt_language} options={langOptions} />
 							<span class="text-xs leading-relaxed text-muted-foreground">Alt and captions are always produced in the article language.</span>
 						</div>
 						<div class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">AI visual review</span>
-							<label class="flex h-10 items-center gap-2 rounded-[10px] border border-input bg-card px-3">
+							<span class="text-[0.8125rem] font-medium text-foreground">AI visual review</span>
+							<label class="flex h-10 items-center gap-2 rounded-lg border border-input bg-card px-3">
 								<Switch bind:checked={f.image_ai_qa_enabled} />
 								<span class="text-sm text-muted-foreground">{f.image_ai_qa_enabled ? "Active" : "Inactive"}</span>
 							</label>
@@ -228,27 +228,27 @@
 		{#if styleOpen}
 			<div class="grid grid-cols-1 gap-4 border-t border-border p-5 sm:grid-cols-2">
 				<label class="flex flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Tone and feel</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Tone and feel</span>
 					<Input bind:value={f.style_tone} />
 					<span class="text-xs text-muted-foreground">e.g. minimal, professional, warm</span>
 				</label>
 				<label class="flex flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Color palette</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Color palette</span>
 					<Input bind:value={f.style_palette} />
 					<span class="text-xs text-muted-foreground">e.g. dark blue and white</span>
 				</label>
 				<label class="flex flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Lighting</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Lighting</span>
 					<Input bind:value={f.style_lighting} />
 					<span class="text-xs text-muted-foreground">e.g. soft and natural</span>
 				</label>
 				<label class="flex flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Global negative prompt</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Global negative prompt</span>
 					<Input bind:value={f.style_negative} />
 					<span class="text-xs text-muted-foreground">Added to the «no text and watermark» default.</span>
 				</label>
 				<label class="flex flex-col gap-1.5 sm:col-span-2">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Forbidden elements</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Forbidden elements</span>
 					<Input bind:value={f.style_prohibited} />
 					<span class="text-xs text-muted-foreground">e.g. logos, specific people's faces</span>
 				</label>
@@ -273,12 +273,12 @@
 		</Button>
 		{#if testResult}
 			{#if testResult.error}
-				<div class="mt-3 rounded-[10px] border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+				<div class="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
 					{testResult.error}{#if testResult.category} ({testResult.category}){/if}
 				</div>
 			{:else if testResult.data_uri}
 				<div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
-					<img src={testResult.data_uri} alt="Test image" class="max-h-40 w-auto rounded-[10px] border border-border" width={testResult.width || 512} height={testResult.height || 512} decoding="async" />
+					<img src={testResult.data_uri} alt="Test image" class="max-h-40 w-auto rounded-lg border border-border" width={testResult.width || 512} height={testResult.height || 512} decoding="async" />
 					<div class="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
 						<span>{testResult.provider}</span><span dir="ltr">{testResult.model}</span>
 						<span>{testResult.width}×{testResult.height}</span>

@@ -213,7 +213,7 @@
 				<div class="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
 					<div class="flex items-center gap-2">
 						<h3 class="mono-label text-muted-foreground">{group.label}</h3>
-						<Badge variant="secondary" class="text-[0.65rem] tabular-nums">{group.items.length}</Badge>
+						<Badge variant="secondary" class="text-xs tabular-nums">{group.items.length}</Badge>
 					</div>
 					<Button variant="ghost" size="sm" onclick={() => openCreate(group.category)}>
 						<Plus class="size-3.5" />
@@ -222,7 +222,7 @@
 				</div>
 				<div class="overflow-x-auto">
 					<table class="w-full text-sm">
-						<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+						<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 							<tr>
 								<th class="px-3 py-2 font-medium">Name</th>
 								<th class="hidden px-3 py-2 font-medium xl:table-cell">Provider</th>
@@ -274,7 +274,7 @@
 									{@const r = testResults[i.id].result!}
 									<tr>
 										<td colspan="7" class="px-3 pb-2.5">
-											<div class={`flex flex-wrap items-center gap-2 rounded-[10px] border px-3 py-2 text-xs ${r.ok ? "border-success/40 bg-success/5" : "border-destructive/40 bg-destructive/5"}`}>
+											<div class={`flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs ${r.ok ? "border-success/40 bg-success/5" : "border-destructive/40 bg-destructive/5"}`}>
 												<Badge variant="secondary" class={r.ok ? "bg-success/12 text-success" : "bg-destructive/10 text-destructive"}>
 													{#if r.ok}<CheckCircle2 class="mr-1 size-3.5" />{:else}<CircleAlert class="mr-1 size-3.5" />{/if}
 													{r.ok ? "Succeeded" : "Failed"}
@@ -304,7 +304,7 @@
 {:else}
 	<section class="surface">
 		<div class="flex flex-col items-center justify-center gap-3 px-5 py-10 text-center">
-			<p class="font-bold text-foreground/80">No connections yet</p>
+			<p class="font-bold text-foreground">No connections yet</p>
 			<p class="text-sm text-muted-foreground">Add a connection to use an LLM, embeddings, a vector store, WordPress, images, SERP or Google Ads.</p>
 			<Button size="sm" onclick={() => openCreate("llm")}>Add your first connection</Button>
 		</div>
@@ -460,9 +460,9 @@
 			{#each parasiteConnections as conn (conn.id)}
 				<li class="flex flex-wrap items-center gap-2 px-5 py-3 text-sm">
 					<span class="min-w-0 flex-1 truncate font-medium">{conn.name}</span>
-					<Badge variant="secondary" class="text-[0.65rem]">{conn.platform}</Badge>
-					<StatusBadge status={conn.health} class="text-[0.65rem]" />
-					{#if !conn.enabled}<Badge variant="secondary" class="bg-warning/15 text-warning text-[0.65rem]">Disabled</Badge>{/if}
+					<Badge variant="secondary" class="text-xs">{conn.platform}</Badge>
+					<StatusBadge status={conn.health} class="text-xs" />
+					{#if !conn.enabled}<Badge variant="secondary" class="bg-warning/15 text-warning text-xs">Disabled</Badge>{/if}
 					{#if conn.accountName}<span class="text-xs text-muted-foreground">{conn.accountName}</span>{/if}
 					<Button variant="ghost" size="sm" href={`/projects/${projectId}?tab=distribution`}>Open</Button>
 				</li>

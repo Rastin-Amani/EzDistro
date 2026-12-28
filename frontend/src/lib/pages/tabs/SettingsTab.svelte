@@ -248,7 +248,7 @@
 		{#if open.basics}
 			<div class="grid grid-cols-1 gap-4 border-t border-border p-5 sm:grid-cols-2">
 				<label class="flex min-w-0 flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Embedding model</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Embedding model</span>
 					<Input bind:value={f.embedding_model} dir="ltr" placeholder="text-embedding-3-small" list="embedding-model-list" />
 					<datalist id="embedding-model-list">
 						{#each Object.entries(ctx.embedding_model_dimensions ?? {}) as [model, dims] (model)}
@@ -260,30 +260,30 @@
 					</span>
 				</label>
 				<label class="flex min-w-0 flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Dimensions</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Dimensions</span>
 					<Input id="embedding_dimensions" name="embedding_dimensions" type="number" bind:value={f.embedding_dimensions} />
 					<span class="text-xs leading-relaxed text-muted-foreground">Changing the model or dimensions creates a new vector space — a full reindex is required.</span>
 				</label>
 				<div class="flex flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Target locale</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Target locale</span>
 					<SelectField bind:value={f.target_locale} options={[{ value: "", label: "Not set" }, ...locales]} placeholder="Not set" />
 					<span class="text-xs text-muted-foreground">fa-IR, en-US, de-DE…</span>
 				</div>
 				<div class="flex flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Target country / market</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Target country / market</span>
 					<SelectField bind:value={f.target_country} options={[{ value: "", label: "Not set" }, ...countries]} placeholder="Not set" />
 				</div>
 				<label class="flex min-w-0 flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Target audience</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Target audience</span>
 					<Input bind:value={f.target_audience} placeholder="gym owners, beginner gardeners…" />
 				</label>
 				<label class="flex min-w-0 flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Brand name</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Brand name</span>
 					<Input bind:value={f.brand_name} placeholder="Defaults to the website name" />
 					<span class="text-xs text-muted-foreground">Defaults to the website name.</span>
 				</label>
 				<label class="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Product context</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Product context</span>
 					<Textarea bind:value={f.product_context} rows={3} placeholder="What the brand sells and who it serves…" />
 					<span class="text-xs text-muted-foreground">One or two sentences that keep research and examples grounded.</span>
 				</label>
@@ -304,17 +304,17 @@
 			<div class="flex flex-col gap-4 border-t border-border p-5">
 				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 					<label class="flex min-w-0 flex-col gap-1.5">
-						<span class="text-[0.8125rem] font-medium text-foreground/85">Preferred terminology</span>
+						<span class="text-[0.8125rem] font-medium text-foreground">Preferred terminology</span>
 						<Input bind:value={f.preferred_terminology} />
 						<span class="text-xs text-muted-foreground">Comma separated.</span>
 					</label>
 					<label class="flex min-w-0 flex-col gap-1.5">
-						<span class="text-[0.8125rem] font-medium text-foreground/85">Forbidden terminology</span>
+						<span class="text-[0.8125rem] font-medium text-foreground">Forbidden terminology</span>
 						<Input bind:value={f.forbidden_terminology} />
 						<span class="text-xs text-muted-foreground">Comma separated.</span>
 					</label>
 					<label class="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
-						<span class="text-[0.8125rem] font-medium text-foreground/85">URL policy</span>
+						<span class="text-[0.8125rem] font-medium text-foreground">URL policy</span>
 						<Input bind:value={f.url_policy} />
 						<span class="text-xs text-muted-foreground">Slug convention for non-Latin scripts.</span>
 					</label>
@@ -327,7 +327,7 @@
 					</div>
 					<div class="flex flex-col gap-3 sm:flex-row sm:items-end">
 						<label class="flex min-w-0 max-w-md flex-1 flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Landing page URL</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Landing page URL</span>
 							<Input bind:value={f.landing_page_url} dir="ltr" placeholder="https://example.com" />
 						</label>
 						<Button type="button" size="sm" class="shrink-0" onclick={analyzeLanding} disabled={landingBusy}>
@@ -373,17 +373,17 @@
 		{#if open.multilingual}
 			<div class="grid grid-cols-1 gap-4 border-t border-border p-5 sm:grid-cols-2">
 				<div class="flex flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">WordPress multilingual stack</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">WordPress multilingual stack</span>
 					<SelectField bind:value={f.multilingual_stack} options={stackOptions} />
 					<span class="text-xs text-muted-foreground">Polylang needs the bundled mu-plugin for translation linking.</span>
 				</div>
 				<label class="flex min-w-0 flex-col gap-1.5">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Default Polylang code</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Default Polylang code</span>
 					<Input bind:value={f.multilingual_default_lang} dir="ltr" placeholder="en" />
 					<span class="text-xs text-muted-foreground">Not the BCP-47 locale — Polylang uses en, fa, pt_BR…</span>
 				</label>
 				<label class="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
-					<span class="text-[0.8125rem] font-medium text-foreground/85">Languages (locale:Polylang code)</span>
+					<span class="text-[0.8125rem] font-medium text-foreground">Languages (locale:Polylang code)</span>
 					<Textarea bind:value={f.multilingual_languages} rows={2} dir="ltr" placeholder="en_US:en, fa_IR:fa" />
 					<span class="text-xs leading-relaxed text-muted-foreground">Comma separated, maximum 10. One project per locale; research and Search Console stay per project.</span>
 				</label>
@@ -406,21 +406,21 @@
 					<p class="mb-3 mono-label text-muted-foreground">Chunking</p>
 					<div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Chunk size (words)</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Chunk size (words)</span>
 							<Input type="number" bind:value={f.chunk_size} />
 							<span class="text-xs text-muted-foreground">Smaller = more precise, more expensive.</span>
 						</label>
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Overlap</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Overlap</span>
 							<Input type="number" bind:value={f.chunk_overlap} />
 							<span class="text-xs text-muted-foreground">{chunkRatio || "15–20% of chunk size."}</span>
 						</label>
 						<div class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Splitter strategy</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Splitter strategy</span>
 							<SelectField bind:value={f.separator_strategy} options={separatorOptions} />
 						</div>
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Max chunks (0 = unlimited)</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Max chunks (0 = unlimited)</span>
 							<Input type="number" bind:value={f.max_chunk_count} />
 						</label>
 					</div>
@@ -429,32 +429,32 @@
 					<p class="mb-3 mono-label text-muted-foreground">Retrieval &amp; reranking</p>
 					<div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Candidates (Top K)</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Candidates (Top K)</span>
 							<Input type="number" bind:value={f.retrieval_top_k} />
 							<span class="text-xs text-muted-foreground">Fetched before reranking.</span>
 						</label>
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Similarity threshold</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Similarity threshold</span>
 							<Input type="number" step="0.05" bind:value={f.similarity_threshold} />
 							<span class="text-xs text-muted-foreground">0–1. Higher = fewer, more precise.</span>
 						</label>
 						<div class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Rerank</span>
-							<label class="flex h-10 items-center gap-2 rounded-[10px] border border-input bg-card px-3">
+							<span class="text-[0.8125rem] font-medium text-foreground">Rerank</span>
+							<label class="flex h-10 items-center gap-2 rounded-lg border border-input bg-card px-3">
 								<Switch bind:checked={f.reranking_enabled} />
 								<span class="text-sm text-muted-foreground">{f.reranking_enabled ? "Active" : "Inactive"}</span>
 							</label>
 						</div>
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Results after rerank</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Results after rerank</span>
 							<Input type="number" bind:value={f.reranker_top_n} />
 						</label>
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Rerank model</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Rerank model</span>
 							<Input bind:value={f.reranker_model} dir="ltr" placeholder="rerank-v4.0" />
 						</label>
 						<div class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Rerank provider</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Rerank provider</span>
 							<SelectField
 								bind:value={f.reranker_provider}
 								options={[{ value: "", label: "— Select a connection —" }, ...rerankerConnections.map((c) => ({ value: String(c.id), label: `${c.name} — ${c.provider}` }))]}
@@ -467,15 +467,15 @@
 					<p class="mb-3 mono-label text-muted-foreground">Prompt context budget</p>
 					<div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Max internal links</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Max internal links</span>
 							<Input type="number" bind:value={f.context_max_links} />
 						</label>
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Max related chunks</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Max related chunks</span>
 							<Input type="number" bind:value={f.context_max_passages} />
 						</label>
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Max characters</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Max characters</span>
 							<Input type="number" bind:value={f.context_max_chars} />
 						</label>
 					</div>
@@ -497,32 +497,32 @@
 			<div class="flex flex-col gap-5 border-t border-border p-5">
 				<div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
 					<label class="flex flex-col gap-1.5">
-						<span class="text-[0.8125rem] font-medium text-foreground/85">Concurrent section generation</span>
+						<span class="text-[0.8125rem] font-medium text-foreground">Concurrent section generation</span>
 						<Input type="number" bind:value={f.generation_concurrency} />
 						<span class="text-xs text-muted-foreground">Higher = faster but more cost.</span>
 					</label>
 					<label class="flex flex-col gap-1.5">
-						<span class="text-[0.8125rem] font-medium text-foreground/85">Minimum article words</span>
+						<span class="text-[0.8125rem] font-medium text-foreground">Minimum article words</span>
 						<Input type="number" bind:value={f.min_article_words} />
 					</label>
 					<div class="flex flex-col gap-1.5">
-						<span class="text-[0.8125rem] font-medium text-foreground/85">Publish mode</span>
+						<span class="text-[0.8125rem] font-medium text-foreground">Publish mode</span>
 						<SelectField bind:value={f.publishing_mode} options={modeOptions} />
 					</div>
 					<label class="flex flex-col gap-1.5">
-						<span class="text-[0.8125rem] font-medium text-foreground/85">WordPress category</span>
+						<span class="text-[0.8125rem] font-medium text-foreground">WordPress category</span>
 						<Input bind:value={f.default_category} />
 						<span class="text-xs leading-relaxed text-muted-foreground">Pinned for every article. Leave blank to pick from your site’s categories.</span>
 					</label>
 					<div class="flex flex-col gap-1.5">
-						<span class="text-[0.8125rem] font-medium text-foreground/85">Autosave</span>
-						<label class="flex h-10 items-center gap-2 rounded-[10px] border border-input bg-card px-3">
+						<span class="text-[0.8125rem] font-medium text-foreground">Autosave</span>
+						<label class="flex h-10 items-center gap-2 rounded-lg border border-input bg-card px-3">
 							<Switch bind:checked={f.autosave_enabled} />
 							<span class="text-sm text-muted-foreground">{f.autosave_enabled ? "Active" : "Inactive"}</span>
 						</label>
 					</div>
 					<label class="flex flex-col gap-1.5">
-						<span class="text-[0.8125rem] font-medium text-foreground/85">Autosave interval (minutes)</span>
+						<span class="text-[0.8125rem] font-medium text-foreground">Autosave interval (minutes)</span>
 						<Input type="number" bind:value={f.autosave_interval_minutes} />
 					</label>
 				</div>
@@ -530,20 +530,20 @@
 					<p class="mb-3 mono-label text-muted-foreground">Auto-publish</p>
 					<div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
 						<div class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Auto-publish</span>
-							<label class="flex h-10 items-center gap-2 rounded-[10px] border border-input bg-card px-3">
+							<span class="text-[0.8125rem] font-medium text-foreground">Auto-publish</span>
+							<label class="flex h-10 items-center gap-2 rounded-lg border border-input bg-card px-3">
 								<Switch bind:checked={f.auto_publish_enabled} />
 								<span class="text-sm text-muted-foreground">{f.auto_publish_enabled ? "Active" : "Inactive"}</span>
 							</label>
 							<span class="text-xs leading-relaxed text-muted-foreground">Scheduled articles go straight to WordPress without review.</span>
 						</div>
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Minimum SEO score</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Minimum SEO score</span>
 							<Input type="number" bind:value={f.auto_publish_min_score} />
 							<span class="text-xs text-muted-foreground">Below this, the article is rewritten.</span>
 						</label>
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Max rewrites</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Max rewrites</span>
 							<Input type="number" bind:value={f.auto_publish_max_attempts} />
 							<span class="text-xs text-muted-foreground">Then it is left for human review.</span>
 						</label>
@@ -566,36 +566,36 @@
 			<div class="flex flex-col gap-5 border-t border-border p-5">
 				<div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
 					<div class="flex flex-col gap-1.5">
-						<span class="text-[0.8125rem] font-medium text-foreground/85">Auto-indexing</span>
-						<label class="flex h-10 items-center gap-2 rounded-[10px] border border-input bg-card px-3">
+						<span class="text-[0.8125rem] font-medium text-foreground">Auto-indexing</span>
+						<label class="flex h-10 items-center gap-2 rounded-lg border border-input bg-card px-3">
 							<Switch bind:checked={f.schedule_index_enabled} />
 							<span class="text-sm text-muted-foreground">{f.schedule_index_enabled ? "Active" : "Inactive"}</span>
 						</label>
 					</div>
 					<label class="flex flex-col gap-1.5">
-						<span class="text-[0.8125rem] font-medium text-foreground/85">Indexing interval (minutes)</span>
+						<span class="text-[0.8125rem] font-medium text-foreground">Indexing interval (minutes)</span>
 						<Input type="number" bind:value={f.schedule_index_interval} />
 					</label>
 					<div class="flex flex-col gap-1.5">
-						<span class="text-[0.8125rem] font-medium text-foreground/85">Auto-writing</span>
-						<label class="flex h-10 items-center gap-2 rounded-[10px] border border-input bg-card px-3">
+						<span class="text-[0.8125rem] font-medium text-foreground">Auto-writing</span>
+						<label class="flex h-10 items-center gap-2 rounded-lg border border-input bg-card px-3">
 							<Switch bind:checked={f.schedule_write_enabled} />
 							<span class="text-sm text-muted-foreground">{f.schedule_write_enabled ? "Active" : "Inactive"}</span>
 						</label>
 					</div>
 					<label class="flex flex-col gap-1.5">
-						<span class="text-[0.8125rem] font-medium text-foreground/85">Writing interval (minutes)</span>
+						<span class="text-[0.8125rem] font-medium text-foreground">Writing interval (minutes)</span>
 						<Input type="number" bind:value={f.schedule_write_interval} />
 					</label>
 					<div class="flex flex-col gap-1.5">
-						<span class="text-[0.8125rem] font-medium text-foreground/85">Auto-publishing</span>
-						<label class="flex h-10 items-center gap-2 rounded-[10px] border border-input bg-card px-3">
+						<span class="text-[0.8125rem] font-medium text-foreground">Auto-publishing</span>
+						<label class="flex h-10 items-center gap-2 rounded-lg border border-input bg-card px-3">
 							<Switch bind:checked={f.schedule_publish_enabled} />
 							<span class="text-sm text-muted-foreground">{f.schedule_publish_enabled ? "Active" : "Inactive"}</span>
 						</label>
 					</div>
 					<label class="flex flex-col gap-1.5">
-						<span class="text-[0.8125rem] font-medium text-foreground/85">Publishing interval (minutes)</span>
+						<span class="text-[0.8125rem] font-medium text-foreground">Publishing interval (minutes)</span>
 						<Input type="number" bind:value={f.schedule_publish_interval} />
 					</label>
 				</div>
@@ -604,16 +604,16 @@
 					<p class="mb-3 mono-label text-muted-foreground">Retry on transient errors</p>
 					<div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Max attempts</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Max attempts</span>
 							<Input type="number" bind:value={f.retry_max_attempts} />
 						</label>
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Base delay (seconds)</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Base delay (seconds)</span>
 							<Input type="number" bind:value={f.retry_backoff_base} />
 							<span class="text-xs text-muted-foreground">Grows exponentially.</span>
 						</label>
 						<label class="flex flex-col gap-1.5">
-							<span class="text-[0.8125rem] font-medium text-foreground/85">Delay cap (seconds)</span>
+							<span class="text-[0.8125rem] font-medium text-foreground">Delay cap (seconds)</span>
 							<Input type="number" bind:value={f.retry_backoff_max} />
 						</label>
 					</div>
@@ -622,7 +622,7 @@
 		{/if}
 	</div>
 
-	{#if saveError}<p class="rounded-[10px] border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{saveError}</p>{/if}
+	{#if saveError}<p class="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{saveError}</p>{/if}
 
 	<div class="sticky bottom-4 z-10 flex items-center justify-end gap-2 rounded-xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur">
 		<Button type="submit" disabled={saveBusy}>

@@ -108,7 +108,7 @@
 <section class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
 	{#each cards as card (card.label)}
 		<div class="surface min-w-0 p-4">
-			<p class="mono-label text-[0.65rem] text-muted-foreground">{card.label}</p>
+			<p class="mono-label text-xs text-muted-foreground">{card.label}</p>
 			<p class={`mt-1 text-2xl font-extrabold tabular-nums ${card.tone}`}>{card.value}</p>
 		</div>
 	{/each}
@@ -131,7 +131,7 @@
 			{#each FILTERS as f (f.value)}
 				<button
 					type="button"
-					class={`rounded-[8px] px-2.5 py-1.5 font-medium transition-colors ${filter === f.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+					class={`rounded-md px-2.5 py-1.5 font-medium transition-colors ${filter === f.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
 					onclick={() => setFilter(f.value)}
 				>
 					{f.label}
@@ -145,7 +145,7 @@
 </section>
 
 {#if selected.size}
-	<div class="mb-3 flex items-center gap-2 rounded-[10px] border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-medium text-primary">
+	<div class="mb-3 flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-medium text-primary">
 		<span>{selected.size} selected —</span>
 		<Button size="sm" onclick={bulkAudit}>Audit</Button>
 		<Button variant="ghost" size="sm" onclick={bulkRepair}>Apply planned fixes</Button>
@@ -171,7 +171,7 @@
 						{/if}
 					</div>
 					{#if fixDetail[fix.id]?.open}
-						<div class="mt-2 rounded-[10px] border border-border bg-muted/40 p-3">
+						<div class="mt-2 rounded-lg border border-border bg-muted/40 p-3">
 							{#if fixDetail[fix.id].loading}
 								<div class="h-16 animate-pulse-soft rounded bg-muted"></div>
 							{:else if fixDetail[fix.id].ctx}
@@ -179,11 +179,11 @@
 								<div class="mb-2 flex flex-wrap items-center gap-2">
 									<StatusBadge status={d.fix?.status} />
 									<span class="text-xs text-muted-foreground">{listOf(d.operations).length} operation(s) · {listOf(d.issues).length} issue(s)</span>
-									{#if d.fix?.beforeHash}<span class="truncate font-mono text-[0.65rem] text-muted-foreground">{String(d.fix.beforeHash).slice(0, 12)}</span>{/if}
+									{#if d.fix?.beforeHash}<span class="truncate font-mono text-xs text-muted-foreground">{String(d.fix.beforeHash).slice(0, 12)}</span>{/if}
 								</div>
 								{#if d.fix?.reason}<p class="mb-2 text-xs leading-relaxed text-muted-foreground">{d.fix.reason}</p>{/if}
 								{#if listOf(d.missing).length}
-									<div class="mb-2 rounded-[8px] border border-warning/40 bg-warning/10 p-2">
+									<div class="mb-2 rounded-md border border-warning/40 bg-warning/10 p-2">
 										<p class="text-xs font-semibold text-warning">WordPress kept fewer links than planned:</p>
 										<ul class="mt-1 list-disc ps-5 text-xs text-muted-foreground">
 											{#each listOf<Record<string, any>>(d.missing) as item, i (i)}
@@ -193,8 +193,8 @@
 									</div>
 								{/if}
 								{#each listOf<Record<string, any>>(d.diffs) as diff, i (i)}
-									<div class="mb-2 rounded-[8px] border border-border bg-card p-2">
-										<p class="mono-label text-[0.65rem] text-muted-foreground">Paragraph {Number(diff.paragraphIndex) + 1}</p>
+									<div class="mb-2 rounded-md border border-border bg-card p-2">
+										<p class="mono-label text-xs text-muted-foreground">Paragraph {Number(diff.paragraphIndex) + 1}</p>
 										<p class="mt-1 text-xs leading-relaxed text-muted-foreground">{diff.before}</p>
 										{#if diff.after && diff.after !== diff.before}
 											<p class="mt-1 text-xs leading-relaxed">{diff.after}</p>
@@ -207,7 +207,7 @@
 										<ul class="mt-1 flex flex-col gap-1">
 											{#each listOf<Record<string, any>>(d.issues) as issue, i (i)}
 												<li class="text-xs leading-relaxed">
-													<Badge variant="secondary" class="mr-1 text-[0.65rem]">{issue.code}</Badge>
+													<Badge variant="secondary" class="mr-1 text-xs">{issue.code}</Badge>
 													{issue.message}{#if issue.anchor} <span class="text-muted-foreground">“{issue.anchor}”</span>{/if}
 												</li>
 											{/each}
@@ -238,7 +238,7 @@
 	{#if rows.length}
 		<div class="overflow-x-auto">
 			<table class="w-full text-sm">
-				<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+				<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 					<tr>
 						<th class="w-8 px-3 py-2"><input type="checkbox" class="size-4 accent-primary" checked={allSelected} onchange={toggleAll} aria-label="Select all articles" /></th>
 						<th class="px-3 py-2 font-medium">Article</th>
@@ -293,15 +293,15 @@
 											<div class="h-16 animate-pulse-soft rounded bg-muted"></div>
 										{:else if fixDetail[row.latestFix.id].ctx}
 											{@const d = fixDetail[row.latestFix.id].ctx!}
-											<div class="rounded-[10px] border border-border bg-muted/40 p-3">
+											<div class="rounded-lg border border-border bg-muted/40 p-3">
 												<div class="mb-2 flex flex-wrap items-center gap-2">
 													<StatusBadge status={d.fix?.status} />
 													<span class="text-xs text-muted-foreground">{listOf(d.operations).length} operation(s)</span>
 												</div>
 												{#if listOf(d.diffs).length}
 													{#each listOf<Record<string, any>>(d.diffs) as diff, i (i)}
-														<div class="mb-2 rounded-[8px] border border-border bg-card p-2">
-															<p class="mono-label text-[0.65rem] text-muted-foreground">Paragraph {Number(diff.paragraphIndex) + 1}</p>
+														<div class="mb-2 rounded-md border border-border bg-card p-2">
+															<p class="mono-label text-xs text-muted-foreground">Paragraph {Number(diff.paragraphIndex) + 1}</p>
 															<p class="mt-1 text-xs text-muted-foreground">{diff.before}</p>
 															{#if diff.after && diff.after !== diff.before}<p class="mt-1 text-xs">{diff.after}</p>{/if}
 														</div>

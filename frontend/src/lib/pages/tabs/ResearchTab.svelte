@@ -238,7 +238,7 @@
 			Tell us what your website is about. We will look for useful topics people search for and turn them into a practical content plan.
 		</p>
 	</div>
-	<a class="btn-like inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" href="/help/SEO_RESEARCH.md" target="_blank" rel="noopener">
+	<a class="btn-like inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" href="/help/SEO_RESEARCH.md" target="_blank" rel="noopener">
 		How this works
 		<ExternalLink class="size-3.5" />
 	</a>
@@ -355,8 +355,8 @@
 					</div>
 
 					{#if preview}
-						<div class="md:col-span-2 rounded-[10px] border border-border bg-muted/40 p-4">
-							<div class={`mb-3 rounded-[8px] px-3 py-2 text-xs ${preview.report?.ok ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}>
+						<div class="md:col-span-2 rounded-lg border border-border bg-muted/40 p-4">
+							<div class={`mb-3 rounded-md px-3 py-2 text-xs ${preview.report?.ok ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}>
 								{#if preview.report?.ok}
 									Detected {preview.report.ideas} keyword(s) in <span class="font-mono">{preview.file_name}</span> ({listOf<string>(preview.detected).join(", ")}).
 								{:else}
@@ -370,7 +370,7 @@
 								<div><span class="text-muted-foreground">Columns</span><div class="font-medium">{Object.keys(preview.report?.columns ?? {}).length}</div></div>
 							</div>
 							{#if listOf<Record<string, any>>(preview.ideas).length}
-								<div class="overflow-x-auto rounded-[8px] border border-border bg-card">
+								<div class="overflow-x-auto rounded-md border border-border bg-card">
 									<table class="w-full text-xs">
 										<thead class="border-b border-border text-left text-muted-foreground">
 											<tr><th class="px-3 py-1.5 font-medium">Keyword</th><th class="px-3 py-1.5 font-medium">Searches</th><th class="px-3 py-1.5 font-medium">Paid comp.</th><th class="px-3 py-1.5 font-medium">Index</th><th class="px-3 py-1.5 font-medium">Avg CPC</th></tr>
@@ -456,9 +456,9 @@
 				</p>
 
 				{#if connections.length}
-					<div class="overflow-x-auto rounded-[10px] border border-border">
+					<div class="overflow-x-auto rounded-lg border border-border">
 						<table class="w-full text-sm">
-							<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+							<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 								<tr><th class="px-3 py-2 font-medium">Google account</th><th class="px-3 py-2 font-medium">Status</th><th class="hidden px-3 py-2 font-medium sm:table-cell">Last verified</th><th class="px-3 py-2"></th></tr>
 							</thead>
 							<tbody class="divide-y divide-border">
@@ -486,9 +486,9 @@
 					{#if customers.length}
 						<div class="border-t border-border pt-3">
 							<p class="mono-label mb-2 text-muted-foreground">Accounts</p>
-							<div class="overflow-x-auto rounded-[10px] border border-border">
+							<div class="overflow-x-auto rounded-lg border border-border">
 								<table class="w-full text-sm">
-									<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+									<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 										<tr><th class="px-3 py-2 font-medium">Account</th><th class="px-3 py-2 font-medium">Customer ID</th><th class="hidden px-3 py-2 font-medium sm:table-cell">Currency</th><th class="hidden px-3 py-2 font-medium md:table-cell">Time zone</th><th class="px-3 py-2"></th></tr>
 									</thead>
 									<tbody class="divide-y divide-border">
@@ -496,7 +496,7 @@
 											<tr>
 												<td class="px-3 py-2">
 													{c.descriptiveName || c.customerId}
-													{#if c.isManager}<Badge variant="secondary" class="ms-1.5 text-[0.65rem]">Manager</Badge>{/if}
+													{#if c.isManager}<Badge variant="secondary" class="ms-1.5 text-xs">Manager</Badge>{/if}
 												</td>
 												<td class="px-3 py-2 font-mono text-xs text-muted-foreground">{c.customerId}</td>
 												<td class="hidden px-3 py-2 text-xs text-muted-foreground sm:table-cell">{c.currencyCode || "—"}</td>
@@ -519,7 +519,7 @@
 						title="No Google Ads connection"
 						hint="Connect an account to pull keyword ideas, search demand, competition and CPC."
 					>
-						<a class="inline-flex h-9 items-center rounded-[10px] bg-primary px-3 text-sm font-medium text-primary-foreground" href={`/projects/google-ads/connect?project_id=${projectId}`}>Connect Google Ads</a>
+						<a class="inline-flex h-9 items-center rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground" href={`/projects/google-ads/connect?project_id=${projectId}`}>Connect Google Ads</a>
 					</Empty>
 				{:else}
 					<Empty compact title="Google Ads is not set up" hint="Until then, research still runs on site and competitor seeds.">
@@ -654,7 +654,7 @@
 		{#if runs.length}
 			<div class="overflow-x-auto">
 				<table class="w-full text-sm">
-					<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+					<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 						<tr>
 							<th class="px-4 py-2 font-medium">Name</th>
 							<th class="px-4 py-2 font-medium">Status</th>

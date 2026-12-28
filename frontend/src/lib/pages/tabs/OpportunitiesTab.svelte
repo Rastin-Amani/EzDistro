@@ -195,7 +195,7 @@
 				<p class="font-medium">No Search Console OAuth client for this project yet.</p>
 				<p class="max-w-2xl text-xs leading-relaxed text-muted-foreground">
 					Create an OAuth client in Google Cloud, enable the Search Console API, and register the redirect URI
-					<code class="px-1 py-0.5 font-mono text-[0.7rem]">https://app.ezdistro.space/integrations/search-console/callback</code>
+					<code class="px-1 py-0.5 font-mono text-xs">https://app.ezdistro.space/integrations/search-console/callback</code>
 					exactly as written. Then add the client ID and secret under Connections → Search Console.
 				</p>
 				<Button size="sm" class="self-start" href={`/projects/${projectId}?tab=integrations`}>Add the connection</Button>
@@ -204,7 +204,7 @@
 			<div class="flex flex-col gap-2 text-sm">
 				<p class="font-medium">The OAuth client is saved; the Google account is not connected.</p>
 				<p class="text-xs text-muted-foreground">Scope requested: read-only webmasters access. The refresh token is encrypted at rest.</p>
-				<a class="inline-flex h-9 w-fit items-center rounded-[10px] bg-primary px-3 text-sm font-medium text-primary-foreground" href={`/projects/${projectId}/search-console/connect`}>Connect Search Console</a>
+				<a class="inline-flex h-9 w-fit items-center rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground" href={`/projects/${projectId}/search-console/connect`}>Connect Search Console</a>
 			</div>
 		{:else}
 			<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -251,7 +251,7 @@
 	</div>
 
 	{#if selected.size}
-		<div class="mb-3 flex flex-wrap items-center gap-2 rounded-[10px] border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-medium text-primary">
+		<div class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-medium text-primary">
 			<span>{selected.size} selected —</span>
 			<Button size="sm" onclick={() => bulk("apply")}>Approve &amp; push</Button>
 			<Button variant="ghost" size="sm" onclick={() => bulk("refresh")}>Create proposals</Button>
@@ -262,7 +262,7 @@
 	<section class="surface overflow-hidden">
 		<div class="overflow-x-auto">
 			<table class="w-full text-sm">
-				<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+				<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 					<tr>
 						<th class="w-8 px-3 py-2"><input type="checkbox" class="size-4 accent-primary" checked={allSelected} onchange={toggleAll} aria-label="Select all opportunities" /></th>
 						<th class="px-3 py-2 font-medium">Page</th>
@@ -336,7 +336,7 @@
 <Modal bind:open={diffOpen} title="Refresh diff" description="Review the proposed section changes before pushing." class="sm:max-w-3xl">
 	{#if diffCtx}
 		<div class="flex flex-col gap-3 text-sm">
-			<div class="rounded-[10px] border border-border bg-muted/40 p-3">
+			<div class="rounded-lg border border-border bg-muted/40 p-3">
 				<p class="text-xs font-medium">Evidence</p>
 				<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 					{diffCtx.opportunity?.kindLabel ?? diffCtx.opportunity?.kind ?? "Opportunity"} ·
@@ -349,26 +349,26 @@
 			</div>
 			{#if diffBusy}
 				<div class="animate-pulse-soft space-y-2">
-					<div class="h-16 rounded-[10px] bg-muted"></div>
-					<div class="h-24 rounded-[10px] bg-muted"></div>
+					<div class="h-16 rounded-lg bg-muted"></div>
+					<div class="h-24 rounded-lg bg-muted"></div>
 				</div>
 			{:else}
 				{#if diffCtx.titleAfter && diffCtx.titleAfter !== diffCtx.titleBefore}
-					<div class="rounded-[10px] border border-border p-3">
+					<div class="rounded-lg border border-border p-3">
 						<p class="text-xs font-medium">Title</p>
 						<p class="mt-1 text-xs text-muted-foreground line-through">{diffCtx.titleBefore}</p>
 						<p class="text-sm">{diffCtx.titleAfter}</p>
 					</div>
 				{/if}
 				{#if diffCtx.metaAfter && diffCtx.metaAfter !== diffCtx.metaBefore}
-					<div class="rounded-[10px] border border-border p-3">
+					<div class="rounded-lg border border-border p-3">
 						<p class="text-xs font-medium">Meta description</p>
 						<p class="mt-1 text-xs text-muted-foreground line-through">{diffCtx.metaBefore || "—"}</p>
 						<p class="text-sm">{diffCtx.metaAfter}</p>
 					</div>
 				{/if}
 				{#each listOf<Record<string, any>>(diffCtx.changes) as change, i (i)}
-					<div class="rounded-[10px] border border-border p-3">
+					<div class="rounded-lg border border-border p-3">
 						<div class="flex flex-wrap items-center gap-2">
 							<p class="text-xs font-medium">{change.heading || change.key}</p>
 							<Badge variant="secondary" class={change.isNew ? "bg-info/10 text-info" : ""}>{change.isNew ? "new section" : "changed"}</Badge>

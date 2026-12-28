@@ -21,7 +21,7 @@
 		<div class="overflow-x-auto">
 			<table class="w-full text-sm">
 				<thead>
-					<tr class="border-b border-border text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+					<tr class="border-b border-border text-xs uppercase tracking-[0.073em] text-muted-foreground">
 						<th class="px-4 py-2.5 text-start font-normal">Article</th>
 						<th class="px-3 py-2.5 text-start font-normal">Attempt</th>
 						<th class="px-3 py-2.5 text-start font-normal">Mode</th>

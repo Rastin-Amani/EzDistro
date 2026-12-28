@@ -66,24 +66,24 @@
 		</div>
 		<div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
 			<label class="flex flex-col gap-1.5">
-				<span class="text-[0.8125rem] font-medium text-foreground/85">Candidate count</span>
+				<span class="text-[0.8125rem] font-medium text-foreground">Candidate count</span>
 				<Input type="number" bind:value={candidateCount} />
 				<span class="text-xs text-muted-foreground">Chunks before reranking.</span>
 			</label>
 			<label class="flex flex-col gap-1.5">
-				<span class="text-[0.8125rem] font-medium text-foreground/85">Similarity threshold</span>
+				<span class="text-[0.8125rem] font-medium text-foreground">Similarity threshold</span>
 				<Input type="number" step="0.05" bind:value={threshold} />
 				<span class="text-xs text-muted-foreground">Minimum score to qualify.</span>
 			</label>
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[0.8125rem] font-medium text-foreground/85">Rerank</span>
-				<label class="flex h-10 items-center gap-2 rounded-[10px] border border-input bg-card px-3">
+				<span class="text-[0.8125rem] font-medium text-foreground">Rerank</span>
+				<label class="flex h-10 items-center gap-2 rounded-lg border border-input bg-card px-3">
 					<Switch bind:checked={rerank} />
 					<span class="text-sm text-muted-foreground">{rerank ? "Active" : "Inactive"}</span>
 				</label>
 			</div>
 			<label class="flex flex-col gap-1.5">
-				<span class="text-[0.8125rem] font-medium text-foreground/85">Final results (Top N)</span>
+				<span class="text-[0.8125rem] font-medium text-foreground">Final results (Top N)</span>
 				<Input type="number" bind:value={rerankTopN} />
 				<span class="text-xs text-muted-foreground">Chunks after reranking.</span>
 			</label>
@@ -110,7 +110,7 @@
 					<div class="overflow-x-auto">
 						<table class="w-full text-sm">
 							<thead>
-								<tr class="border-b border-border text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+								<tr class="border-b border-border text-xs uppercase tracking-[0.073em] text-muted-foreground">
 									<th class="px-2 py-2 text-start font-normal">#</th>
 									<th class="px-2 py-2 text-start font-normal">Title</th>
 									<th class="px-2 py-2 text-start font-normal">URL</th>
@@ -151,7 +151,7 @@
 				<div class="p-5">
 					<ul class="flex flex-col gap-1.5">
 						{#each listOf<Record<string, any>>(context.links) as link (link.url)}
-							<li class="flex items-center justify-between gap-2 rounded-[10px] border border-border px-3 py-2 text-sm">
+							<li class="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
 								<span class="truncate font-medium">{link.title}</span>
 								<span class="truncate text-xs text-muted-foreground" dir="ltr">{link.url}</span>
 								<Badge variant="secondary" class="rounded-lg bg-primary/10 text-primary">{Number(link.relevance_score).toFixed(2)}</Badge>
@@ -168,7 +168,7 @@
 					<h3 class="mono-label text-muted-foreground">Prompt context ({listOf(context.passages).length} chunks — {toInt(context.used_chars)} characters)</h3>
 				</div>
 				<div class="p-5">
-					<pre class="max-h-72 overflow-auto whitespace-pre-wrap rounded-[10px] bg-muted/60 p-3 text-xs">{context.format_for_prompt}</pre>
+					<pre class="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-muted/60 p-3 text-xs">{context.format_for_prompt}</pre>
 				</div>
 			</section>
 		{/if}

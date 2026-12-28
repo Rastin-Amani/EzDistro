@@ -239,7 +239,7 @@
 		<div class="overflow-x-auto">
 			<table class="w-full text-sm">
 				<thead>
-					<tr class="border-b border-border text-start text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+					<tr class="border-b border-border text-start text-xs uppercase tracking-[0.073em] text-muted-foreground">
 						<th class="w-9 px-4 py-2.5">
 							<Checkbox
 								checked={topics.length > 0 && topics.every((t) => bulk.selected.has(t.id))}
@@ -252,7 +252,7 @@
 						<th class="px-2 py-2.5 text-start font-normal">Title</th>
 						<th class="hidden px-3 py-2.5 text-start font-normal sm:table-cell">Keyword</th>
 						<th class="hidden px-3 py-2.5 text-start font-normal lg:table-cell">Pillar / cluster</th>
-						<th class="px-3 py-2.5 text-start font-normal">Status</th>
+						<th class="px-2 py-2.5 text-start font-normal sm:px-3">Status</th>
 						<th class="hidden px-3 py-2.5 text-start font-normal md:table-cell">Priority</th>
 						<th class="px-4 py-2.5 text-end font-normal"><span class="sr-only">Actions</span></th>
 					</tr>
@@ -263,17 +263,17 @@
 							<td class="px-4 py-3">
 								<Checkbox checked={bulk.selected.has(t.id)} onCheckedChange={(v) => toggleSelect(t.id, !!v)} aria-label={`Select ${t.title}`} />
 							</td>
-							<td class="max-w-64 px-2 py-3">
+							<td class="max-w-36 px-2 py-3 sm:max-w-64">
 								<p class="truncate font-medium">{t.title}</p>
-								{#if t.type}<Badge variant="secondary" class="mt-1 rounded-md bg-muted px-1.5 py-0 text-[0.65rem] font-medium text-muted-foreground">{t.type}</Badge>{/if}
+								{#if t.type}<Badge variant="secondary" class="mt-1 rounded-md bg-muted px-1.5 py-0 text-xs font-medium text-muted-foreground">{t.type}</Badge>{/if}
 							</td>
 							<td class="hidden px-3 py-3 text-xs text-muted-foreground sm:table-cell">{t.keyword || "—"}</td>
 							<td class="hidden max-w-36 px-3 py-3 text-xs text-muted-foreground lg:table-cell">
 								<p class="truncate">{t.pillar || "—"}{#if t.cluster} / {t.cluster}{/if}</p>
 							</td>
-							<td class="px-3 py-3"><StatusBadge status={t.status} /></td>
+							<td class="px-2 py-3 sm:px-3"><StatusBadge status={t.status} /></td>
 							<td class="hidden px-3 py-3 text-xs tabular-nums text-muted-foreground md:table-cell">{toInt(t.priority)}</td>
-							<td class="whitespace-nowrap px-4 py-3 text-end">
+							<td class="whitespace-nowrap px-2 py-3 text-end sm:px-4">
 								<div class="flex items-center justify-end gap-1">
 									{#if ["planned", "failed", "cancelled"].includes(t.status)}
 										<Button variant="ghost" size="xs" class="text-primary" onclick={() => writeTopic(t)}>Write</Button>
@@ -354,7 +354,7 @@
 			<Label for="topic-url">Published URL</Label>
 			<Input id="topic-url" bind:value={addForm.url} placeholder="Optional" dir="ltr" autocomplete="off" />
 		</div>
-		{#if addError}<p class="rounded-[10px] border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{addError}</p>{/if}
+		{#if addError}<p class="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{addError}</p>{/if}
 		<div class="flex justify-end gap-2 pt-1">
 			<Button type="button" variant="ghost" onclick={() => (addOpen = false)}>Cancel</Button>
 			<Button type="submit" disabled={addBusy}>{addBusy ? "Adding…" : "Add topic"}</Button>
@@ -383,7 +383,7 @@
 					<Label for="import-file">Upload a CSV / TSV file</Label>
 					<Input id="import-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" onchange={(e) => (importFile = (e.currentTarget as HTMLInputElement).files?.[0] ?? null)} />
 				</div>
-				<p class="rounded-[10px] bg-muted/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+				<p class="rounded-lg bg-muted/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
 					Each line is one topic. Columns are separated by <code>|</code> or Tab: Title | Keyword | Pillar | Cluster | Type | Priority. Headers are detected automatically; you can adjust the mapping next. Duplicate rows are skipped.
 				</p>
 				<div class="flex justify-end gap-2">
@@ -404,7 +404,7 @@
 					<div class="overflow-x-auto rounded-xl border border-border">
 						<table class="w-full text-xs">
 							<thead>
-								<tr class="border-b border-border bg-muted/50 text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+								<tr class="border-b border-border bg-muted/50 text-xs uppercase tracking-[0.073em] text-muted-foreground">
 									<th class="px-3 py-2 text-start font-normal">#</th>
 									{#each listOf<Record<string, any>>(mappingCtx.columns).slice(0, 5) as c (c.index)}
 										<th class="max-w-28 px-3 py-2 text-start font-normal"><p class="truncate">{c.name}</p></th>
@@ -430,7 +430,7 @@
 							<Label for={`map-${field}`} class="text-xs">{mappingCtx.field_labels?.[field] ?? field}</Label>
 							<select
 								id={`map-${field}`}
-								class="h-9 w-full rounded-[10px] border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
+								class="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
 								bind:value={mapping[field]}
 							>
 								<option value="-1">— Ignore —</option>

@@ -110,7 +110,7 @@
 		<p class="max-w-2xl text-sm leading-relaxed text-muted-foreground">
 			One IndexNow submission is shared with every participating engine, so there is nothing to configure per engine. Google has never joined IndexNow — for Google, use the “Request indexing” link next to each URL below, which opens Google’s own URL Inspection tool.
 		</p>
-		<p class="max-w-2xl text-xs leading-relaxed text-muted-foreground/80">A submission is a receipt, not a promise: the engines decide when (and whether) to crawl.</p>
+		<p class="max-w-2xl text-xs leading-relaxed text-muted-foreground">A submission is a receipt, not a promise: the engines decide when (and whether) to crawl.</p>
 	</div>
 </section>
 
@@ -122,7 +122,7 @@
 	<form onsubmit={saveConfig} class="flex flex-col gap-4 p-5">
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 			<label class="flex min-w-0 flex-col gap-1.5">
-				<span class="text-[0.8125rem] font-medium text-foreground/85">Website host</span>
+				<span class="text-[0.8125rem] font-medium text-foreground">Website host</span>
 				<Input bind:value={host} dir="ltr" autocomplete="off" placeholder="example.com" />
 				<span class="text-xs leading-relaxed text-muted-foreground">The domain whose pages you submit. Must match the URLs exactly, without a path.</span>
 				{#if ctx.index_now_site_url}
@@ -130,19 +130,19 @@
 				{/if}
 			</label>
 			<label class="flex min-w-0 flex-col gap-1.5">
-				<span class="text-[0.8125rem] font-medium text-foreground/85">IndexNow endpoint</span>
+				<span class="text-[0.8125rem] font-medium text-foreground">IndexNow endpoint</span>
 				<Input bind:value={endpoint} dir="ltr" autocomplete="off" placeholder={ctx.index_now_default_endpoint || "https://api.indexnow.org/indexnow"} />
 				<span class="text-xs leading-relaxed text-muted-foreground">One participating endpoint is enough — the submission is shared with the others.</span>
 			</label>
 		</div>
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 			<label class="flex min-w-0 flex-col gap-1.5">
-				<span class="text-[0.8125rem] font-medium text-foreground/85">Key file URL (optional)</span>
+				<span class="text-[0.8125rem] font-medium text-foreground">Key file URL (optional)</span>
 				<Input bind:value={keyLocation} dir="ltr" autocomplete="off" placeholder={`https://${cfg.host || "example.com"}/${key || "<key>"}.txt`} />
 				<span class="text-xs leading-relaxed text-muted-foreground">Only when the file is not at the domain root. Leave empty when the file is at <span class="font-mono" dir="ltr">{rootUrl || "https://<host>/<key>.txt"}</span></span>
 			</label>
 			<label class="flex min-w-0 flex-col gap-1.5">
-				<span class="text-[0.8125rem] font-medium text-foreground/85">Search Console property (for the Google links)</span>
+				<span class="text-[0.8125rem] font-medium text-foreground">Search Console property (for the Google links)</span>
 				<Input bind:value={gscProperty} dir="ltr" autocomplete="off" placeholder={ctx.index_now_gsc_property || "sc-domain:example.com"} />
 				<span class="text-xs leading-relaxed text-muted-foreground">Empty means the Domain property of the website host. A URL-prefix property must include the trailing slash.</span>
 				{#if gscProperty.startsWith("http")}
@@ -173,7 +173,7 @@
 	</div>
 	<div class="flex flex-col gap-3 p-5">
 		{#if ctx.index_now_mismatch}
-			<div class="flex items-start gap-2.5 rounded-[10px] border border-destructive/30 bg-destructive/5 p-3">
+			<div class="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
 				<span class="mt-0.5 text-sm font-bold text-destructive" aria-hidden="true">!</span>
 				<div class="min-w-0">
 					<p class="text-sm font-medium">The key file URL and the website host disagree</p>
@@ -183,7 +183,7 @@
 		{/if}
 
 		{#if key}
-			<p class="text-sm leading-relaxed text-foreground/80">Put this file on your site yourself — EzDistro does not write to it. The file name is the key and the content is the key, nothing else.</p>
+			<p class="text-sm leading-relaxed text-foreground">Put this file on your site yourself — EzDistro does not write to it. The file name is the key and the content is the key, nothing else.</p>
 			<ol class="ms-4 list-decimal space-y-1.5 text-sm leading-relaxed text-muted-foreground">
 				<li>Download the file and upload it to the domain root, so it opens at <span class="font-mono text-xs" dir="ltr">{rootUrl || "https://<host>/<key>.txt"}</span>.</li>
 				<li>If the site lives in a subfolder (e.g. /blog) and you cannot write to the domain root, put the file anywhere on the same host and paste its full URL into “Key file URL” above.</li>
@@ -191,7 +191,7 @@
 				<li>Press “Verify key file”. It checks the URL above and tells you exactly what an engine would get.</li>
 			</ol>
 			<div class="flex flex-wrap items-center gap-2">
-				<code class="rounded-[10px] border border-border bg-muted px-3 py-1.5 font-mono text-xs" dir="ltr">{key}</code>
+				<code class="rounded-lg border border-border bg-muted px-3 py-1.5 font-mono text-xs" dir="ltr">{key}</code>
 				<a class="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" href={`/projects/${projectId}/index-now/key.txt`} download={`${key}.txt`}>
 					<Download class="size-3.5" /> Download
 				</a>
@@ -204,7 +204,7 @@
 				<Button variant="ghost" size="xs" class="text-warning" onclick={regenerate}><KeyRound class="size-3.5" /> New key</Button>
 			</div>
 		{:else}
-			<div class="flex items-start gap-2.5 rounded-[10px] border border-border bg-muted/40 p-3">
+			<div class="flex items-start gap-2.5 rounded-lg border border-border bg-muted/40 p-3">
 				<span class="mt-0.5 text-muted-foreground" aria-hidden="true">→</span>
 				<div class="min-w-0">
 					<p class="text-sm font-medium">No key yet</p>
@@ -246,7 +246,7 @@
 	<div class="overflow-x-auto">
 		<table class="w-full text-sm">
 			<thead>
-				<tr class="border-b border-border text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+				<tr class="border-b border-border text-xs uppercase tracking-[0.073em] text-muted-foreground">
 					<th class="px-4 py-2.5 text-start font-normal">Article</th>
 					<th class="px-4 py-2.5 text-end font-normal">Engines</th>
 				</tr>
@@ -282,7 +282,7 @@
 		<div class="overflow-x-auto">
 			<table class="w-full text-sm">
 				<thead>
-					<tr class="border-b border-border text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+					<tr class="border-b border-border text-xs uppercase tracking-[0.073em] text-muted-foreground">
 						<th class="px-4 py-2.5 text-start font-normal">Status</th>
 						<th class="px-3 py-2.5 text-start font-normal">Source</th>
 						<th class="px-3 py-2.5 text-start font-normal">URLs</th>

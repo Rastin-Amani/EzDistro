@@ -156,7 +156,7 @@
 						</div>
 						<div class="min-w-0">
 							<Label>Global default</Label>
-							<div class="mt-1.5 rounded-[10px] border border-border px-3 py-2.5 text-xs text-muted-foreground" dir="ltr">
+							<div class="mt-1.5 rounded-lg border border-border px-3 py-2.5 text-xs text-muted-foreground" dir="ltr">
 								{#if gd.provider}
 									{gd.provider} / {gd.model || "—"}
 								{:else}
@@ -176,27 +176,27 @@
 								<div>
 									<Label for={`${role.key}-temp`}>Temperature</Label>
 									<Input id={`${role.key}-temp`} class="mt-1.5" type="number" step="0.1" min="0" max="2" value={form[`${role.key}_temperature`] ?? "0.7"} oninput={(e) => (form[`${role.key}_temperature`] = (e.currentTarget as HTMLInputElement).value)} />
-									<span class="mt-1 block text-[0.7rem] leading-relaxed text-muted-foreground">0 deterministic, 2 creative. 0.6–0.8 usually works well.</span>
+									<span class="mt-1 block text-xs leading-relaxed text-muted-foreground">0 deterministic, 2 creative. 0.6–0.8 usually works well.</span>
 								</div>
 								<div>
 									<Label for={`${role.key}-tokens`}>Max tokens</Label>
 									<Input id={`${role.key}-tokens`} class="mt-1.5" type="number" value={form[`${role.key}_max_tokens`] ?? "4096"} oninput={(e) => (form[`${role.key}_max_tokens`] = (e.currentTarget as HTMLInputElement).value)} />
-									<span class="mt-1 block text-[0.7rem] leading-relaxed text-muted-foreground">Output token cap per call. Must not exceed the model's capacity.</span>
+									<span class="mt-1 block text-xs leading-relaxed text-muted-foreground">Output token cap per call. Must not exceed the model's capacity.</span>
 								</div>
 								<div>
 									<Label for={`${role.key}-timeout`}>Timeout (seconds)</Label>
 									<Input id={`${role.key}-timeout`} class="mt-1.5" type="number" value={form[`${role.key}_timeout`] ?? "120"} oninput={(e) => (form[`${role.key}_timeout`] = (e.currentTarget as HTMLInputElement).value)} />
-									<span class="mt-1 block text-[0.7rem] leading-relaxed text-muted-foreground">Maximum wait for a provider response before an error is raised.</span>
+									<span class="mt-1 block text-xs leading-relaxed text-muted-foreground">Maximum wait for a provider response before an error is raised.</span>
 								</div>
 								<div>
 									<Label for={`${role.key}-attempts`}>Max attempts</Label>
 									<Input id={`${role.key}-attempts`} class="mt-1.5" type="number" value={form[`${role.key}_retry_attempts`] ?? "3"} oninput={(e) => (form[`${role.key}_retry_attempts`] = (e.currentTarget as HTMLInputElement).value)} />
-									<span class="mt-1 block text-[0.7rem] leading-relaxed text-muted-foreground">Number of retries on transient errors.</span>
+									<span class="mt-1 block text-xs leading-relaxed text-muted-foreground">Number of retries on transient errors.</span>
 								</div>
 								<div>
 									<Label for={`${role.key}-base`}>Base delay (s)</Label>
 									<Input id={`${role.key}-base`} class="mt-1.5" type="number" value={form[`${role.key}_retry_base`] ?? "30"} oninput={(e) => (form[`${role.key}_retry_base`] = (e.currentTarget as HTMLInputElement).value)} />
-									<span class="mt-1 block text-[0.7rem] leading-relaxed text-muted-foreground">Initial delay before a retry; grows exponentially with each failure.</span>
+									<span class="mt-1 block text-xs leading-relaxed text-muted-foreground">Initial delay before a retry; grows exponentially with each failure.</span>
 								</div>
 							</div>
 						{/if}
@@ -222,7 +222,7 @@
 				<p class="text-xs text-muted-foreground">Values that all new projects use as defaults; project settings always take precedence.</p>
 				<form class="grid grid-cols-2 gap-3 sm:grid-cols-4" onsubmit={saveGlobal}>
 					{#each ROLES as role (role.key)}
-						<div class="flex flex-col gap-2 rounded-[10px] border border-border p-3">
+						<div class="flex flex-col gap-2 rounded-lg border border-border p-3">
 							<span class="text-xs font-semibold">{role.key}</span>
 							<Input class="h-8 text-xs" dir="ltr" placeholder="provider" value={gform[`${role.key}_provider`] ?? ""} oninput={(e) => (gform[`${role.key}_provider`] = (e.currentTarget as HTMLInputElement).value)} />
 							<Input class="h-8 text-xs" dir="ltr" placeholder="model" value={gform[`${role.key}_model`] ?? ""} oninput={(e) => (gform[`${role.key}_model`] = (e.currentTarget as HTMLInputElement).value)} />

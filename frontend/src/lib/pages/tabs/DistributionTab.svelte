@@ -212,9 +212,9 @@
 		<button
 			type="button"
 			onclick={() => setFilter(filter === key ? "" : key)}
-			class={`rounded-[12px] border px-3 py-2.5 text-left transition-colors ${filter === key ? "border-primary bg-primary/5" : "border-border bg-card hover:bg-muted/50"}`}
+			class={`rounded-lg border px-3 py-2.5 text-left transition-colors ${filter === key ? "border-primary bg-primary/5" : "border-border bg-card hover:bg-muted/50"}`}
 		>
-			<span class="block font-mono text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">{key}</span>
+			<span class="block font-mono text-xs uppercase tracking-[0.073em] text-muted-foreground">{key}</span>
 			<span class="mt-0.5 block text-xl font-extrabold tabular-nums">{Number(counts[key] ?? 0)}</span>
 		</button>
 	{/each}
@@ -224,7 +224,7 @@
 {/if}
 
 {#if broken.length}
-	<div class="mb-4 flex items-start gap-2 rounded-[10px] border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
+	<div class="mb-4 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
 		<CircleAlert class="mt-0.5 size-4 shrink-0" />
 		<span><strong>{broken.map((b) => b.platform).join(", ")}</strong> failed its last preflight. Automatic publishing is disabled for that account; reconnect, fix the endpoint, then test again.</span>
 	</div>
@@ -239,7 +239,7 @@
 	{#if rows.length}
 		<div class="overflow-x-auto">
 			<table class="w-full text-sm">
-				<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+				<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 					<tr><th class="px-4 py-2 font-medium">Piece</th><th class="hidden px-4 py-2 font-medium md:table-cell">Target page</th><th class="px-4 py-2 font-medium">Publish</th><th class="px-4 py-2 font-medium">Status</th><th class="hidden px-4 py-2 font-medium lg:table-cell">Needs</th><th class="px-4 py-2"></th></tr>
 				</thead>
 				<tbody class="divide-y divide-border">
@@ -252,9 +252,9 @@
 							<td class="hidden max-w-48 px-4 py-2.5 text-xs md:table-cell"><span class="line-clamp-2">{o.pageTitle || o.campaignTitle || "—"}</span></td>
 							<td class="px-4 py-2.5 text-xs">
 								{#if o.publishState && o.publishState !== "idle"}
-									<StatusBadge status={o.publishState} class="text-[0.65rem]" />
+									<StatusBadge status={o.publishState} class="text-xs" />
 								{:else}
-									<Badge variant="secondary" class="text-[0.65rem]">Manual</Badge>
+									<Badge variant="secondary" class="text-xs">Manual</Badge>
 								{/if}
 							</td>
 							<td class="px-4 py-2.5"><StatusBadge status={o.status} /></td>
@@ -290,17 +290,17 @@
 				<li class="px-5 py-3">
 					<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
 						<a class="min-w-0 flex-1 truncate text-sm font-medium hover:text-primary" href={`/projects/${projectId}/distribution/${piece.campaign}/opportunities/${piece.id}`}>{piece.draftHeadline || piece.headline || piece.platform}</a>
-						<Badge variant="secondary" class="text-[0.65rem]">{piece.platform}</Badge>
+						<Badge variant="secondary" class="text-xs">{piece.platform}</Badge>
 						{#if piece.platformAccount}<span class="text-xs text-muted-foreground">{piece.platformAccount}</span>{/if}
 						{#if piece.verificationStatus && piece.verificationStatus !== "unverifiable"}
-							<StatusBadge status={piece.verificationStatus} class="text-[0.65rem]" />
+							<StatusBadge status={piece.verificationStatus} class="text-xs" />
 						{/if}
 						<span class="text-xs tabular-nums text-muted-foreground">{locDt(piece.publishedAt)}</span>
 					</div>
 					{#if piece.publishedUrl}
 						<a class="mt-0.5 block break-all text-xs text-primary hover:underline" href={piece.publishedUrl} target="_blank" rel="noopener">{piece.publishedUrl}</a>
 					{/if}
-					{#if piece.publicationId}<p class="mt-0.5 font-mono text-[0.7rem] text-muted-foreground">id {piece.publicationId}</p>{/if}
+					{#if piece.publicationId}<p class="mt-0.5 font-mono text-xs text-muted-foreground">id {piece.publicationId}</p>{/if}
 				</li>
 			{/each}
 		</ul>
@@ -323,8 +323,8 @@
 			{#each campaigns as campaign (campaign.id)}
 				<li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3">
 					<a class="min-w-0 flex-1 truncate text-sm font-medium hover:text-primary" href={`/projects/${projectId}/distribution/${campaign.id}`}>{campaign.title}</a>
-					{#if campaign.mode}<Badge variant="secondary" class="bg-info/10 text-info text-[0.65rem]">{campaign.mode}</Badge>{/if}
-					{#if campaign.scopeType}<Badge variant="secondary" class="text-[0.65rem]">{campaign.scopeType}</Badge>{/if}
+					{#if campaign.mode}<Badge variant="secondary" class="bg-info/10 text-info text-xs">{campaign.mode}</Badge>{/if}
+					{#if campaign.scopeType}<Badge variant="secondary" class="text-xs">{campaign.scopeType}</Badge>{/if}
 					<StatusBadge status={campaign.status} />
 					<span class="text-xs text-muted-foreground">{campaign.lastRunAt ? locDt(campaign.lastRunAt) : ""}</span>
 				</li>
@@ -350,15 +350,15 @@
 					<li class="px-5 py-3">
 						<div class="flex flex-wrap items-center gap-2">
 							<span class="min-w-0 flex-1 truncate text-sm font-medium">{conn.name}</span>
-							<Badge variant="secondary" class="text-[0.65rem]">{conn.platform}</Badge>
-							<StatusBadge status={conn.health} class="text-[0.65rem]" />
-							{#if !conn.enabled}<Badge variant="secondary" class="bg-warning/15 text-warning text-[0.65rem]">Disabled</Badge>{/if}
+							<Badge variant="secondary" class="text-xs">{conn.platform}</Badge>
+							<StatusBadge status={conn.health} class="text-xs" />
+							{#if !conn.enabled}<Badge variant="secondary" class="bg-warning/15 text-warning text-xs">Disabled</Badge>{/if}
 						</div>
 						<p class="mt-1 text-xs text-muted-foreground">
 							{String(conn.auth || "").toUpperCase()}{#if conn.accountName} · {conn.accountName}{/if}{#if conn.destination} · {conn.destination}{/if}
 							{#if conn.expiresAt} · token expires {locDt(conn.expiresAt)}{/if}
 						</p>
-						<p class="mt-0.5 text-xs text-muted-foreground/80">
+						<p class="mt-0.5 text-xs text-muted-foreground">
 							{#if conn.capability?.autoFormats?.length}
 								Auto-publishes: {listOf(conn.capability.autoFormats).join(", ")}
 							{:else}
@@ -367,13 +367,13 @@
 							{#if conn.capability?.manualFormats?.length} · Manual: {listOf(conn.capability.manualFormats).join(", ")}{/if}
 						</p>
 						{#if conn.capability?.apiVersion || conn.capability?.costPerPostWithLink}
-							<p class="mt-0.5 text-xs text-muted-foreground/70">
+							<p class="mt-0.5 text-xs text-muted-foreground">
 								{#if conn.capability.apiVersion}API {conn.capability.apiVersion}{#if conn.capability.apiSunset} · sunset {conn.capability.apiSunset}{/if}{/if}
 								{#if conn.capability.costPerPostWithLink} · ${Number(conn.capability.costPerPostWithLink).toFixed(2)} per link post{:else if conn.capability.costPerPost} · ${Number(conn.capability.costPerPost).toFixed(2)} per post{/if}
 								{#if conn.capability.canonicalSupport} · canonical supported{/if}
 							</p>
 						{/if}
-						{#if conn.capability?.policyNote}<p class="mt-0.5 text-xs text-muted-foreground/70">{conn.capability.policyNote}</p>{/if}
+						{#if conn.capability?.policyNote}<p class="mt-0.5 text-xs text-muted-foreground">{conn.capability.policyNote}</p>{/if}
 						<div class="mt-2 flex flex-wrap items-center gap-1.5">
 							{#if conn.auth === "oauth"}
 								<a class="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium hover:bg-muted" href={`/projects/${projectId}/parasite/connections/${conn.id}/connect`}>
@@ -482,9 +482,9 @@
 			<ul class="max-h-80 divide-y divide-border overflow-auto">
 				{#each pages.slice(0, 60) as page, i (i)}
 					<li class="flex flex-wrap items-center gap-2 px-5 py-2 text-xs">
-						<Badge variant="secondary" class="text-[0.65rem]">{page.kind}</Badge>
+						<Badge variant="secondary" class="text-xs">{page.kind}</Badge>
 						<a class="min-w-0 flex-1 truncate hover:text-primary" href={page.url} target="_blank" rel="noopener">{page.title || page.url}</a>
-						{#if !page.suitable}<Badge variant="secondary" class="bg-warning/15 text-warning text-[0.65rem]" title={page.reason}>unsuitable</Badge>{/if}
+						{#if !page.suitable}<Badge variant="secondary" class="bg-warning/15 text-warning text-xs" title={page.reason}>unsuitable</Badge>{/if}
 					</li>
 				{/each}
 			</ul>
@@ -533,9 +533,9 @@
 						<p class="flex flex-wrap items-center gap-1.5 font-medium">
 							{p.name}
 							{#if listOf(p.auto_formats).length}
-								<Badge variant="secondary" class="bg-success/12 text-success text-[0.65rem]">auto: {listOf(p.auto_formats).join(", ")}</Badge>
+								<Badge variant="secondary" class="bg-success/12 text-success text-xs">auto: {listOf(p.auto_formats).join(", ")}</Badge>
 							{:else}
-								<Badge variant="secondary" class="bg-warning/15 text-warning text-[0.65rem]">manual only</Badge>
+								<Badge variant="secondary" class="bg-warning/15 text-warning text-xs">manual only</Badge>
 							{/if}
 						</p>
 						<p class="mt-0.5 text-xs leading-relaxed text-muted-foreground">{p.description}</p>
