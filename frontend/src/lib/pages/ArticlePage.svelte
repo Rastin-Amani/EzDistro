@@ -188,33 +188,27 @@
 		</div>
 	</section>
 {:else}
-	<header class="mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 motion-safe:animate-rise">
-		<div class="flex min-w-0 items-start gap-2.5">
-			<Button
-				variant="ghost"
-				size="icon-sm"
-				href={`/projects/${project.id}?tab=articles`}
-				class="mt-0.5 flex-none"
-				aria-label="Back to articles"
-			>
-				<ArrowLeft class="size-5 rtl:rotate-180" />
-			</Button>
-			<div class="min-w-0">
-				{#if project.name}
-					<p class="mono-label text-muted-foreground">{project.name}</p>
+	<header class="mb-5 flex flex-col gap-3 motion-safe:animate-rise">
+		<nav class="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground" aria-label="Breadcrumb">
+			<a href="/projects" class="rounded-sm underline-offset-4 hover:text-foreground hover:underline">Websites</a>
+			<span aria-hidden="true">/</span>
+			<a href={`/projects/${project.id}?tab=articles`} class="truncate rounded-sm underline-offset-4 hover:text-foreground hover:underline">{project.name || "Articles"}</a>
+			<span aria-hidden="true">/</span>
+			<span class="text-foreground">Article</span>
+		</nav>
+		<div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+		<div class="min-w-0 max-w-3xl">
+			<h1 class="text-balance text-2xl font-semibold leading-tight tracking-[-0.028em]">{article.title}</h1>
+			<div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+				<StatusBadge status={article.status} />
+				<span class="tabular-nums">{toInt(article.wordCount)} words</span>
+				{#if article.seoScore !== null && article.seoScore !== undefined}
+					<span class="tabular-nums" title="SEO score">SEO {toInt(article.seoScore)}/100</span>
 				{/if}
-				<h1 class="mt-0.5 truncate text-lg font-extrabold tracking-[-0.02em] sm:text-xl">{article.title}</h1>
-				<div class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-					<StatusBadge status={article.status} class="h-5 px-2 text-[0.6875rem]" />
-					<span class="tabular-nums">{toInt(article.wordCount)} words</span>
-					{#if article.seoScore !== null && article.seoScore !== undefined}
-						<Badge variant="secondary" class="bg-info/10 text-info" title="SEO score">SEO {toInt(article.seoScore)}/100</Badge>
-					{/if}
-					<span class="tabular-nums text-muted-foreground" title="Revision">v{toInt(article.lastGeneratedRevision || article.outlineVersion)}</span>
-					{#if wordpressUrl}
-						<a href={wordpressUrl} target="_blank" rel="noopener" class="text-primary hover:underline" dir="ltr">WordPress</a>
-					{/if}
-				</div>
+				<span class="tabular-nums" title="Revision">v{toInt(article.lastGeneratedRevision || article.outlineVersion)}</span>
+				{#if wordpressUrl}
+					<a href={wordpressUrl} target="_blank" rel="noopener" class="font-medium text-primary underline-offset-4 hover:underline" dir="ltr">WordPress</a>
+				{/if}
 			</div>
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
@@ -234,7 +228,7 @@
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger>
 					{#snippet child({ props })}
-						<button {...props} type="button" class="inline-flex size-8 items-center justify-center rounded-[10px] text-foreground/80 transition-colors hover:bg-muted hover:text-foreground" aria-label="More actions">
+						<button {...props} type="button" class="inline-flex size-9 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted" aria-label="More actions">
 							<Ellipsis class="size-4" />
 						</button>
 					{/snippet}
@@ -266,6 +260,7 @@
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>
 		</div>
+			</div>
 	</header>
 
 	<div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -288,28 +283,28 @@
 				{/if}
 			</section>
 
-			<section class="surface min-w-0 overflow-hidden">
-				<div class="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
-					<h2 class="mono-label text-muted-foreground">Sections</h2>
+			<section class="min-w-0">
+				<div class="mb-2 flex items-baseline justify-between gap-2">
+					<h2 class="text-sm font-semibold tracking-[-0.01em]">Sections</h2>
 					<span class="text-xs text-muted-foreground">{sections.length} in the outline</span>
 				</div>
-				<div class="flex flex-col gap-3 p-5">
-					{#each sections as s, index (s.id)}
-						<details class="overflow-hidden rounded-xl border border-border" open={s.status !== "done"}>
-							<summary class="flex cursor-pointer select-none items-center gap-2 px-3 py-2 text-sm">
-								<span class="text-xs tabular-nums text-muted-foreground">{index + 1}</span>
+				{#if sections.length}
+				<div class="surface divide-y divide-border overflow-hidden">
+					{#each sections as s (s.id)}
+						<details class="group overflow-hidden" open={s.status !== "done"}>
+							<summary class="flex cursor-pointer select-none items-center gap-2 px-4 py-3 text-sm">
 								<span class="truncate font-semibold">{s.heading}</span>
 								{#if s.model}
 									<span class="hidden sm:inline-flex">
-										<Badge variant="secondary" class="bg-secondary text-secondary-foreground text-[0.6875rem]" dir="ltr">{s.model}</Badge>
+										<Badge variant="secondary" class="bg-secondary text-secondary-foreground text-xs" dir="ltr">{s.model}</Badge>
 									</span>
 								{/if}
 								{#if s.promptVersion}
-									<Badge variant="secondary" class="bg-info/10 text-info text-[0.6875rem]" title="Prompt version">v{s.promptVersion}</Badge>
+									<Badge variant="secondary" class="bg-info/10 text-info text-xs" title="Prompt version">v{s.promptVersion}</Badge>
 								{/if}
-								<span class="ms-auto"><StatusBadge status={s.status} class="h-5 px-2 text-[0.6875rem]" /></span>
+								<span class="ms-auto"><StatusBadge status={s.status} class="h-5 px-2 text-xs" /></span>
 							</summary>
-							<form onsubmit={(e) => void saveSection(e, s)} class="flex flex-col gap-4 border-t border-border p-3">
+							<form onsubmit={(e) => void saveSection(e, s)} class="flex flex-col gap-4 border-t border-border p-4">
 								<label class="flex min-w-0 flex-col gap-1">
 									<span class="truncate text-xs font-medium">Section heading</span>
 									<Input name="heading" value={s.heading ?? ""} />
@@ -340,10 +335,11 @@
 								</div>
 							</form>
 						</details>
-					{:else}
-						<Empty compact title="No sections yet" hint="Generate the outline first." />
 					{/each}
 				</div>
+				{:else}
+					<Empty compact title="No sections yet" hint="Generate the outline first." />
+				{/if}
 			</section>
 		</div>
 
@@ -352,9 +348,10 @@
 				<section class={`min-w-0 overflow-hidden rounded-xl border bg-card ${validation.ok ? "border-success/40" : "border-destructive/40"}`}>
 					<div class="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
 						<h2 class="mono-label text-muted-foreground">Checks</h2>
-						<Badge variant="secondary" class={validation.ok ? "bg-success/12 text-success" : "bg-destructive/10 text-destructive"}>
+						<span class="inline-flex items-center gap-1.5 text-xs font-medium">
+							<span class={`size-1.5 rounded-full ${validation.ok ? "bg-success" : "bg-destructive"}`} aria-hidden="true"></span>
 							{validation.ok ? "Passed" : "Failed"}
-						</Badge>
+						</span>
 					</div>
 					<div class="flex flex-col gap-3 p-5 text-xs">
 						{#if validation.stats}
@@ -365,11 +362,11 @@
 						{#if listOf(validation.issues).length}
 							<ul class="flex flex-col gap-1.5">
 								{#each listOf<Record<string, any>>(validation.issues) as issue, i (i)}
-									<li class="rounded-[10px] border border-destructive/20 bg-destructive/5 px-2.5 py-1.5">
+									<li class="rounded-lg border border-destructive/20 bg-destructive/5 px-2.5 py-1.5">
 										<div class="flex items-center gap-2 text-xs">
-											<Badge variant="secondary" class="shrink-0 bg-destructive/10 text-destructive text-[0.6875rem]">
+											<span class="shrink-0 font-medium text-destructive">
 												{issue.section ? `Section ${issue.section}` : issue.code}
-											</Badge>
+											</span>
 											<span class="text-destructive">{issue.message}</span>
 										</div>
 									</li>
@@ -405,7 +402,7 @@
 							<span class="truncate text-xs font-medium">Translation of</span>
 							<select
 								name="translation_of"
-								class="h-9 w-full rounded-[10px] border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+								class="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
 								bind:value={translationOf}
 							>
 								<option value="">Original — no source</option>
@@ -416,7 +413,7 @@
 						</label>
 						{#if article.hreflangStatus && article.hreflangStatus !== "unknown"}
 							<div class="flex items-center gap-2 text-xs">
-								<StatusBadge status={article.hreflangStatus} class="h-5 px-2 text-[0.6875rem]" />
+								<StatusBadge status={article.hreflangStatus} class="h-5 px-2 text-xs" />
 								<span class="text-muted-foreground">hreflang read back from the live page</span>
 							</div>
 						{/if}
@@ -429,14 +426,14 @@
 				<details class="surface group min-w-0 overflow-hidden">
 					<summary class="flex cursor-pointer select-none items-center gap-2 px-5 py-3.5 group-open:border-b group-open:border-border">
 						<h2 class="mono-label text-muted-foreground">Publish history</h2>
-						<Badge variant="secondary" class="bg-secondary text-secondary-foreground text-[0.6875rem] tabular-nums">{publishRuns.length}</Badge>
+						<Badge variant="secondary" class="bg-secondary text-secondary-foreground text-xs tabular-nums">{publishRuns.length}</Badge>
 					</summary>
 					<ul class="flex flex-col gap-2 p-5">
 						{#each publishRuns as r (r.id)}
 							<li class="flex items-center justify-between gap-2 text-xs">
 								<span class="flex min-w-0 items-center gap-1.5">
 									<span class="tabular-nums text-muted-foreground">#{toInt(r.attempt, 1)}</span>
-									<StatusBadge status={r.status} class="h-5 px-2 text-[0.6875rem]" />
+									<StatusBadge status={r.status} class="h-5 px-2 text-xs" />
 									{#if r.wordpressUrl}
 										<a href={r.wordpressUrl} target="_blank" rel="noopener" class="truncate text-primary hover:underline" dir="ltr">Post {r.wordpressPostId || ""}</a>
 									{/if}
