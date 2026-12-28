@@ -75,18 +75,15 @@
 		data-nav={item.href}
 		onclick={() => (mobileOpen = false)}
 		aria-current={active ? "page" : undefined}
-		class={`group relative flex items-center gap-3 rounded-[11px] px-3 py-2.5 text-sm transition-all duration-150 ${
+		class={`group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors duration-100 ${
 			active
 				? "bg-primary/10 font-semibold text-foreground"
 				: "font-medium text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
 		}`}
 	>
-		{#if active}
-			<span class="absolute inset-y-2 start-0 w-[3px] rounded-full bg-primary" aria-hidden="true"></span>
-		{/if}
 		<item.icon
-			class={`size-[1.1rem] flex-none transition-colors ${active ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
-			strokeWidth={active ? 2.1 : 1.7}
+			class={`size-[1.05rem] flex-none ${active ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
+			strokeWidth={active ? 2 : 1.75}
 		/>
 		<span class="truncate">{item.label}</span>
 	</a>
@@ -94,32 +91,24 @@
 
 <a
 	href="#main-content"
-	class="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-[100] focus:rounded-[11px] focus:bg-primary focus:px-3.5 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-[var(--shadow-pop)]"
+	class="fixed start-3 top-3 z-[100] -translate-y-24 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground shadow-[var(--shadow-pop)] transition-transform focus:translate-y-0"
 >Skip to content</a>
 
 <div class="flex min-h-dvh">
 	<aside
-		class="fixed inset-y-0 start-0 z-30 hidden w-[17rem] flex-col border-e border-sidebar-border bg-sidebar/92 backdrop-blur-xl md:flex"
+		class="fixed inset-y-0 start-0 z-30 hidden w-[15rem] flex-col border-e border-sidebar-border bg-sidebar md:flex"
 		aria-label="Primary navigation"
 	>
-		<div
-			class="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(80%_100%_at_25%_0%,color-mix(in_oklab,var(--primary)_13%,transparent),transparent_72%)]"
-			aria-hidden="true"
-		></div>
-
-		<div class="relative flex h-[4.5rem] flex-none items-center gap-3 px-5">
-			<a href="/dashboard" class="flex min-w-0 items-center gap-3 rounded-xl" aria-label="EzDistro — Home">
-				<Logo class="size-10" />
-				<span class="flex min-w-0 flex-col">
-					<span class="truncate text-[0.95rem] font-extrabold leading-tight tracking-[-0.025em]">{appName}</span>
-					<span class="mt-0.5 truncate mono-label text-[0.6rem] text-muted-foreground">Content engine</span>
-				</span>
+		<div class="flex h-16 flex-none items-center px-4">
+			<a href="/dashboard" class="flex min-w-0 items-center gap-2.5 rounded-lg" aria-label={`${appName} — Home`}>
+				<Logo class="size-9" />
+				<span class="truncate text-[0.9375rem] font-bold tracking-[-0.025em]">{appName}</span>
 			</a>
 		</div>
 
-		<nav class="relative min-w-0 flex-1 overflow-y-auto px-3.5 pb-4" aria-label="Main menu">
+		<nav class="min-w-0 flex-1 overflow-y-auto px-3 pb-4" aria-label="Main menu">
 			{#each sections as section (section.label)}
-				<p class="px-3 pb-2 pt-5 mono-label text-[0.625rem] text-muted-foreground/85">{section.label}</p>
+				<p class="px-3 pb-1.5 pt-4 mono-label text-muted-foreground">{section.label}</p>
 				<ul class="flex flex-col gap-0.5">
 					{#each section.items as item (item.href)}
 						<li>{@render navLink(item, isActive(item.href, item.alias))}</li>
@@ -128,10 +117,10 @@
 			{/each}
 		</nav>
 
-		<div class="relative flex-none space-y-3 border-t border-sidebar-border px-4 py-4">
+		<div class="flex flex-none flex-col gap-1 border-t border-sidebar-border px-3 py-3">
 			{#if hasProjects === false}
-				<div class="rounded-2xl border border-dashed border-border bg-muted/40 p-3">
-					<p class="px-0.5 pb-2 text-xs leading-relaxed text-muted-foreground">Add your first website to start planning content.</p>
+				<div class="mb-2 rounded-lg border border-dashed border-border bg-muted/40 p-3">
+					<p class="pb-2 text-xs leading-relaxed text-muted-foreground">Add your first website to start planning content.</p>
 					<Button href="/projects" size="sm" class="w-full">
 						<Plus class="size-4" />
 						New website
@@ -139,27 +128,27 @@
 				</div>
 			{/if}
 
-			<div class="flex items-center gap-1 rounded-[13px] border border-sidebar-border bg-card/75 p-1.5 shadow-[var(--shadow-card)]">
+			<div class="flex items-center gap-0.5">
 				<ThemeSwitcher />
 				{#if user}
 					<AccountMenu {user} />
 				{/if}
 			</div>
 			{#if appVersion}
-				<p class="px-1 font-mono text-[0.65rem] tracking-[0.06em] text-muted-foreground/70">v{appVersion}</p>
+				<p class="px-2 pt-1 font-mono text-xs text-muted-foreground">v{appVersion}</p>
 			{/if}
 		</div>
 	</aside>
 
 	<Sheet.Root bind:open={mobileOpen}>
-		<Sheet.Content side="left" class="w-[18.5rem] gap-0 border-e border-sidebar-border bg-sidebar p-0 sm:max-w-[18.5rem]">
-			<Sheet.Header class="flex h-[4.5rem] flex-row items-center gap-3 border-b border-sidebar-border px-5 pe-12">
-				<Logo class="size-10" />
-				<Sheet.Title class="truncate text-[0.95rem] font-extrabold tracking-[-0.025em]">{appName}</Sheet.Title>
+		<Sheet.Content side="left" class="w-[17rem] gap-0 border-e border-sidebar-border bg-sidebar p-0 sm:max-w-[17rem]">
+			<Sheet.Header class="flex h-16 flex-row items-center gap-2.5 border-b border-sidebar-border px-4 pe-12">
+				<Logo class="size-9" />
+				<Sheet.Title class="truncate text-[0.9375rem] font-bold tracking-[-0.025em]">{appName}</Sheet.Title>
 			</Sheet.Header>
-			<nav class="flex-1 overflow-y-auto px-3.5 pb-6" aria-label="Main menu">
+			<nav class="flex-1 overflow-y-auto px-3 pb-6" aria-label="Main menu">
 				{#each sections as section (section.label)}
-					<p class="px-3 pb-2 pt-5 mono-label text-[0.625rem] text-muted-foreground/85">{section.label}</p>
+					<p class="px-3 pb-1.5 pt-4 mono-label text-muted-foreground">{section.label}</p>
 					<ul class="flex flex-col gap-0.5">
 						{#each section.items as item (item.href)}
 							<li>{@render navLink(item, isActive(item.href, item.alias))}</li>
@@ -183,21 +172,21 @@
 		</Sheet.Content>
 	</Sheet.Root>
 
-	<div class="flex min-h-dvh min-w-0 flex-1 flex-col md:ps-[17rem]">
-		<header class="sticky top-0 z-30 flex h-[calc(3.75rem_+_env(safe-area-inset-top))] items-center justify-between gap-3 border-b border-border bg-background/80 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl md:hidden">
-			<div class="flex min-w-0 items-center gap-1.5">
+	<div class="flex min-h-dvh min-w-0 flex-1 flex-col md:ps-[15rem]">
+		<header class="sticky top-0 z-30 flex h-[calc(3.5rem_+_env(safe-area-inset-top))] items-center justify-between gap-2 border-b border-border bg-background px-2 pt-[env(safe-area-inset-top)] md:hidden">
+			<div class="flex min-w-0 items-center gap-1">
 				<Button
 					variant="ghost"
-					size="icon-sm"
-					class="flex-none"
+					size="icon"
+					class="size-10 flex-none"
 					aria-label="Open navigation menu"
 					onclick={() => (mobileOpen = true)}
 				>
 					<MenuIcon class="size-[1.15rem]" />
 				</Button>
-				<a href="/dashboard" class="flex min-w-0 items-center gap-2 rounded-xl" aria-label="EzDistro — Home">
+				<a href="/dashboard" class="flex min-w-0 items-center gap-2 rounded-lg" aria-label={`${appName} — Home`}>
 					<Logo class="size-8" />
-					<span class="truncate text-[0.9375rem] font-extrabold tracking-[-0.025em]">{appName}</span>
+					<span class="truncate text-[0.9375rem] font-bold tracking-[-0.025em]">{appName}</span>
 				</a>
 			</div>
 			<div class="flex flex-none items-center gap-0.5">
@@ -210,14 +199,14 @@
 
 		<main
 			id="main-content"
-			class="mx-auto w-full max-w-[82rem] flex-1 px-4 pb-28 pt-6 sm:px-7 sm:pt-9 md:px-9 md:pb-14 lg:px-12 lg:pt-11"
+			class="mx-auto w-full max-w-[86rem] flex-1 px-4 pb-28 pt-5 sm:px-6 sm:pt-7 md:px-8 md:pb-12 lg:px-10 lg:pt-8"
 		>
 			{@render children()}
 		</main>
 	</div>
 
 	<nav
-		class="fixed inset-x-3 bottom-3 z-40 grid grid-cols-4 items-center gap-0.5 rounded-[20px] border border-border/80 bg-card/88 p-1.5 text-foreground shadow-[var(--shadow-pop)] backdrop-blur-xl md:hidden"
+		class="fixed inset-x-3 bottom-3 z-40 grid grid-cols-4 items-center gap-1 rounded-xl border border-border bg-popover p-1 text-foreground shadow-[var(--shadow-pop)] md:hidden"
 		style="margin-bottom: env(safe-area-inset-bottom);"
 		aria-label="Main menu"
 	>
@@ -227,11 +216,11 @@
 				href={item.href}
 				data-nav={item.href}
 				aria-current={active ? "page" : undefined}
-				class={`flex flex-col items-center gap-1 rounded-[14px] px-1 py-2 text-[0.65rem] font-semibold transition-colors ${
-					active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+				class={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-xs font-semibold transition-colors ${
+					active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
 				}`}
 			>
-				<item.icon class="size-[1.25rem]" strokeWidth={active ? 2.15 : 1.7} />
+				<item.icon class="size-[1.2rem]" strokeWidth={active ? 2.1 : 1.75} />
 				<span>{item.label}</span>
 			</a>
 		{/each}
