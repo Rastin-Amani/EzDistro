@@ -95,7 +95,7 @@
 	}
 </script>
 
-<PageHeader title="Failed jobs" subtitle="Jobs that hit errors and need attention" eyebrow="Monitoring">
+<PageHeader title="Failed jobs" subtitle="Jobs that hit errors and need attention">
 	<Button variant="ghost" size="sm" href="/jobs">All jobs</Button>
 </PageHeader>
 
@@ -152,13 +152,13 @@
 						<div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
 							<div class="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
 								<Badge variant="secondary" class="bg-destructive/10 text-destructive">{job.type}</Badge>
-								<span class="font-mono text-[0.7rem] text-muted-foreground" dir="ltr">{String(job.project || "").slice(0, 8)}</span>
-								<span class="text-[0.7rem] tabular-nums text-muted-foreground">{locDt(job.updated)}</span>
+								<span class="font-mono text-xs text-muted-foreground" dir="ltr">{String(job.project || "").slice(0, 8)}</span>
+								<span class="text-xs tabular-nums text-muted-foreground">{locDt(job.updated)}</span>
 							</div>
 							<Button size="sm" class="shrink-0" onclick={() => void retryJob(String(job.id))}>Retry</Button>
 						</div>
 						{#if job.errorCode}
-							<div class="mt-2.5 rounded-[10px] border border-destructive/20 bg-destructive/5 px-3 py-2 font-mono text-xs leading-relaxed" dir="ltr">
+							<div class="mt-2.5 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 font-mono text-xs leading-relaxed" dir="ltr">
 								<span class="font-semibold text-destructive">{job.errorCode}:</span>
 								<span class="line-clamp-2 align-top text-muted-foreground" title={String(job.errorMessage || "")}>{job.errorMessage}</span>
 								{#if job.errorDetails?.attempts}

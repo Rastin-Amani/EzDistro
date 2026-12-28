@@ -122,7 +122,7 @@
 	}
 </script>
 
-<PageHeader title="Activity" subtitle="Follow the work and pick up anything that needs another try." eyebrow="Work history">
+<PageHeader title="Activity" subtitle="Follow the work and pick up anything that needs another try.">
 	<Button variant="ghost" size="sm" href="/schedules">View automation</Button>
 </PageHeader>
 
@@ -202,14 +202,14 @@
 								status={job.status}
 								label={STATES[String(job.status)] ?? String(job.status)}
 								tone={job.status === "pending" ? "neutral" : undefined}
-								class="h-5 px-2 text-[0.6875rem]"
+								class="h-5 px-2 text-xs"
 							/>
 						</div>
 						<p class="mt-0.5 truncate text-xs text-muted-foreground">
 							{siteName(job)} · {locDt(job.created)}
 						</p>
 						{#if job.status === "failed"}
-							<p class="mt-1.5 text-xs leading-relaxed text-destructive/90">
+							<p class="mt-1.5 text-xs leading-relaxed text-destructive">
 								This task could not finish. Try again or check the website’s connections.
 							</p>
 						{/if}

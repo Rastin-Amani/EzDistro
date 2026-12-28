@@ -90,9 +90,9 @@
 	}
 </script>
 
-<PageHeader title="Workers" subtitle="Live status of worker processes, the job queue and automatic schedule health." eyebrow="Operations & monitoring">
+<PageHeader title="Workers" subtitle="Live status of worker processes, the job queue and automatic schedule health.">
 	<Badge variant="secondary" class="gap-1.5 bg-success/10 text-success">
-		<span class="size-1.5 rounded-full bg-success motion-safe:animate-pulse" aria-hidden="true"></span>
+		<span class="size-1.5 rounded-full bg-success" aria-hidden="true"></span>
 		Live · refreshes every 5 seconds
 	</Badge>
 </PageHeader>
@@ -172,9 +172,9 @@
 					<span class="grid size-12 place-items-center rounded-xl bg-muted text-muted-foreground" aria-hidden="true">
 						<Cpu class="size-6" strokeWidth={1.6} />
 					</span>
-					<p class="text-[0.9375rem] font-semibold text-foreground/80">No workers are running</p>
+					<p class="text-[0.9375rem] font-semibold text-foreground">No workers are running</p>
 					<p class="max-w-sm text-sm leading-relaxed text-muted-foreground">Run the worker process so jobs and schedules are processed.</p>
-					<code class="mt-2 inline-block rounded-[10px] bg-muted px-3 py-1.5 font-mono text-sm" dir="ltr">make worker</code>
+					<code class="mt-2 inline-block rounded-lg bg-muted px-3 py-1.5 font-mono text-sm" dir="ltr">make worker</code>
 				</div>
 			{/if}
 		</section>
@@ -190,7 +190,7 @@
 						<dl class="flex flex-col gap-2.5 text-sm">
 							<div class="flex items-baseline justify-between gap-3">
 								<dt class="text-muted-foreground">Last check</dt>
-								<dd class="tabular-nums text-foreground/80">{locDt(schedulerHeartbeat.lastPollAt)}</dd>
+								<dd class="tabular-nums text-foreground">{locDt(schedulerHeartbeat.lastPollAt)}</dd>
 							</div>
 							<div class="flex items-baseline justify-between gap-3">
 								<dt class="text-muted-foreground">Schedules due</dt>
@@ -202,7 +202,7 @@
 							</div>
 						</dl>
 						{#if schedulerHeartbeat.failed}
-							<p class="mt-3 flex items-start gap-2 rounded-[10px] bg-destructive/5 px-3 py-2 text-xs leading-relaxed text-destructive">
+							<p class="mt-3 flex items-start gap-2 rounded-lg bg-destructive/5 px-3 py-2 text-xs leading-relaxed text-destructive">
 								<TriangleAlert class="mt-0.5 size-3.5 flex-none" aria-hidden="true" />
 								Errors occurred in {toInt(schedulerHeartbeat.failed)} schedule(s) — check the worker log.
 							</p>
@@ -222,22 +222,22 @@
 					<Button variant="ghost" size="xs" href="/jobs">All jobs</Button>
 				</div>
 				<div class="flex flex-col gap-1.5 p-5 text-sm">
-					<a href="/jobs?status=pending" class="flex items-center gap-3 rounded-[10px] border border-border px-3 py-2.5 transition-colors hover:bg-muted/60">
+					<a href="/jobs?status=pending" class="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors hover:bg-muted/60">
 						<span class="size-1.5 flex-none rounded-full bg-primary" aria-hidden="true"></span>
 						<span class="min-w-0 flex-1 truncate">Queued (waiting to claim)</span>
 						<b class="tabular-nums">{toInt(queue.pending)}</b>
 					</a>
-					<a href="/jobs?status=retrying" class="flex items-center gap-3 rounded-[10px] border border-border px-3 py-2.5 transition-colors hover:bg-muted/60">
+					<a href="/jobs?status=retrying" class="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors hover:bg-muted/60">
 						<span class="size-1.5 flex-none rounded-full bg-warning" aria-hidden="true"></span>
 						<span class="min-w-0 flex-1 truncate">Retry</span>
 						<b class="tabular-nums">{toInt(queue.retrying)}</b>
 					</a>
-					<a href="/jobs?status=running" class="flex items-center gap-3 rounded-[10px] border border-border px-3 py-2.5 transition-colors hover:bg-muted/60">
+					<a href="/jobs?status=running" class="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors hover:bg-muted/60">
 						<span class="size-1.5 flex-none rounded-full bg-warning" aria-hidden="true"></span>
 						<span class="min-w-0 flex-1 truncate">Running</span>
 						<b class="tabular-nums">{toInt(queue.running)}</b>
 					</a>
-					<a href="/jobs?status=failed" class="flex items-center gap-3 rounded-[10px] border border-destructive/20 bg-destructive/5 px-3 py-2.5 transition-colors hover:bg-destructive/10">
+					<a href="/jobs?status=failed" class="flex items-center gap-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 transition-colors hover:bg-destructive/10">
 						<span class="size-1.5 flex-none rounded-full bg-destructive" aria-hidden="true"></span>
 						<span class="min-w-0 flex-1 truncate font-medium text-destructive">Failed</span>
 						<b class="tabular-nums text-destructive">{toInt(queue.failed)}</b>
@@ -258,11 +258,11 @@
 					If a worker's version differs from the web version (v{appVersion}), it gets a “Needs restart” badge.
 				</p>
 				{#each restartCommands as cmd (cmd.command)}
-					<div class="flex items-center justify-between gap-3 rounded-[10px] border border-border px-3 py-2.5">
+					<div class="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
 						<div class="min-w-0">
 							<p class="text-xs font-semibold">{cmd.label}</p>
 							<code class="break-all font-mono text-xs text-muted-foreground" dir="ltr">{cmd.command}</code>
-							<p class="mt-0.5 text-[0.7rem] text-muted-foreground">{cmd.hint}</p>
+							<p class="mt-0.5 text-xs text-muted-foreground">{cmd.hint}</p>
 						</div>
 						<Button variant="ghost" size="xs" class="shrink-0" onclick={() => void copyCommand(String(cmd.command))} aria-label="Copy command">
 							{#if copiedCmd === cmd.command}
@@ -289,9 +289,9 @@
 						<li>
 							<a href={`/jobs/${j.id}`} class="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/60">
 								<span class="size-1.5 flex-none rounded-full bg-destructive" aria-hidden="true"></span>
-								<Badge variant="secondary" class="shrink-0 bg-destructive/10 font-mono text-[0.6875rem] text-destructive" dir="ltr">{j.type}</Badge>
+								<Badge variant="secondary" class="shrink-0 bg-destructive/10 font-mono text-xs text-destructive" dir="ltr">{j.type}</Badge>
 								<span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">{j.errorMessage || "—"}</span>
-								<span class="shrink-0 whitespace-nowrap text-[0.7rem] text-muted-foreground">{relTime(j.created)}</span>
+								<span class="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{relTime(j.created)}</span>
 							</a>
 						</li>
 					{/each}
@@ -306,13 +306,13 @@
 		<span class="size-2 flex-none rounded-full {workerDot(String(w.status))}" aria-hidden="true"></span>
 		<div class="min-w-0 flex-1">
 			<p class="truncate font-mono text-xs font-medium {w.status === 'offline' ? 'text-muted-foreground' : ''}" dir="ltr" title={String(w.workerId || "")}>{w.workerId}</p>
-			<p class="truncate text-[0.7rem] text-muted-foreground" dir="ltr">
+			<p class="truncate text-xs text-muted-foreground" dir="ltr">
 				{w.hostname || "—"}{#if w.pid} · pid {w.pid}{/if}
 			</p>
 		</div>
 		<div class="hidden w-28 flex-none sm:block">
 			<p class="mono-label text-muted-foreground">Heartbeat</p>
-			<p class="mt-0.5 text-xs {w.status === 'offline' ? 'text-muted-foreground' : 'text-foreground/80'}">
+			<p class="mt-0.5 text-xs {w.status === 'offline' ? 'text-muted-foreground' : 'text-foreground'}">
 				{w.lastHeartbeatAt ? relTime(w.lastHeartbeatAt) : "never"}
 			</p>
 		</div>
@@ -320,9 +320,9 @@
 			<p class="mono-label text-muted-foreground">Jobs</p>
 			<p class="mt-0.5 flex items-center gap-1 text-xs tabular-nums">
 				<span class={toInt(w.runningJobs) ? "text-warning" : "text-muted-foreground"}>{toInt(w.runningJobs)}</span>
-				<span class="text-muted-foreground/40" aria-hidden="true">/</span>
+				<span class="text-muted-foreground" aria-hidden="true">/</span>
 				<span class={toInt(w.completedJobs) ? "text-success" : "text-muted-foreground"}>{toInt(w.completedJobs)}</span>
-				<span class="text-muted-foreground/40" aria-hidden="true">/</span>
+				<span class="text-muted-foreground" aria-hidden="true">/</span>
 				<span class={toInt(w.failedJobs) ? "text-destructive" : "text-muted-foreground"}>{toInt(w.failedJobs)}</span>
 			</p>
 		</div>

@@ -103,7 +103,7 @@
 	}
 </script>
 
-<PageHeader title="Automation" subtitle="What runs next, what is paused, and what is waiting for content." eyebrow="Scheduled work">
+<PageHeader title="Automation" subtitle="What runs next, what is paused, and what is waiting for content.">
 	<Button variant="ghost" size="sm" href="/jobs">View activity</Button>
 </PageHeader>
 
@@ -141,8 +141,8 @@
 				<h2 class="mono-label text-muted-foreground">Website routines</h2>
 				<p class="text-sm text-muted-foreground">
 					<strong class="font-mono tabular-nums text-success">{toInt(counts.active)}</strong> enabled
-					<span class="text-muted-foreground/40" aria-hidden="true">·</span>
-					<strong class="font-mono tabular-nums text-foreground/70">{toInt(counts.paused) + toInt(counts.inactive)}</strong> paused
+					<span class="text-muted-foreground" aria-hidden="true">·</span>
+					<strong class="font-mono tabular-nums text-foreground">{toInt(counts.paused) + toInt(counts.inactive)}</strong> paused
 				</p>
 			</div>
 
@@ -150,7 +150,7 @@
 				<section class="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6">
 					<div class="min-w-0 self-start">
 						<div class="flex items-center gap-2.5">
-							<span class="grid size-8 flex-none place-items-center rounded-[10px] bg-muted text-xs font-bold uppercase text-muted-foreground" aria-hidden="true">
+							<span class="grid size-8 flex-none place-items-center rounded-lg bg-muted text-xs font-bold uppercase text-muted-foreground" aria-hidden="true">
 								{group.name.slice(0, 1)}
 							</span>
 							<h2 class="min-w-0 break-words text-[0.9375rem] font-bold tracking-[-0.015em]">{group.name}</h2>
@@ -167,7 +167,7 @@
 								{@const km = kindMeta(r)}
 								{@const sm = stateMeta(String(r.state))}
 								<li class="flex flex-wrap items-start gap-x-4 gap-y-3 px-5 py-4">
-									<span class="grid size-9 flex-none place-items-center rounded-[10px] {km.tone}" aria-hidden="true">
+									<span class="grid size-9 flex-none place-items-center rounded-lg {km.tone}" aria-hidden="true">
 										{#if r.kind === "index"}
 											<RefreshCw class="size-4" strokeWidth={1.7} />
 										{:else if r.kind === "write"}
@@ -184,7 +184,7 @@
 											<h3 class="text-sm font-semibold">{km.label}</h3>
 											<Badge variant="secondary" class={sm.class}>{sm.label}</Badge>
 										</div>
-										<p class="mt-0.5 font-mono text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+										<p class="mt-0.5 font-mono text-xs uppercase tracking-[0.073em] text-muted-foreground">
 											{r.interval_label}
 										</p>
 										<div class="mt-1.5 text-sm leading-relaxed text-muted-foreground">
@@ -193,9 +193,9 @@
 									</div>
 
 									<div class="w-full shrink-0 sm:w-40 sm:text-end">
-										<p class="text-xs font-medium text-foreground/70">Next check: {r.next_label}</p>
+										<p class="text-xs font-medium text-foreground">Next check: {r.next_label}</p>
 										{#if r.next_at}
-											<p class="mt-0.5 text-[0.7rem] tabular-nums text-muted-foreground">{locDt(r.next_at)}</p>
+											<p class="mt-0.5 text-xs tabular-nums text-muted-foreground">{locDt(r.next_at)}</p>
 										{/if}
 									</div>
 								</li>

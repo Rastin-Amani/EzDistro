@@ -151,22 +151,22 @@
 				<dl class="flex flex-col gap-2 p-5 text-xs">
 					<div class="flex items-baseline justify-between gap-3">
 						<dt class="shrink-0 text-muted-foreground">ID</dt>
-						<dd class="min-w-0 truncate font-mono text-foreground/80" dir="ltr">{job.id}</dd>
+						<dd class="min-w-0 truncate font-mono text-foreground" dir="ltr">{job.id}</dd>
 					</div>
 					<div class="flex items-baseline justify-between gap-3">
 						<dt class="shrink-0 text-muted-foreground">Type</dt>
-						<dd class="min-w-0 truncate text-foreground/80">{job.type}</dd>
+						<dd class="min-w-0 truncate text-foreground">{job.type}</dd>
 					</div>
 					<div class="flex items-baseline justify-between gap-3">
 						<dt class="shrink-0 text-muted-foreground">Entity</dt>
-						<dd class="min-w-0 truncate text-end text-foreground/80">
+						<dd class="min-w-0 truncate text-end text-foreground">
 							<span class="text-muted-foreground">{job.entityType || "—"}</span>
 							<code class="font-mono">{job.entityId || "—"}</code>
 						</dd>
 					</div>
 					<div class="flex items-baseline justify-between gap-3">
 						<dt class="shrink-0 text-muted-foreground">Project</dt>
-						<dd class="min-w-0 truncate text-end font-mono text-foreground/80">
+						<dd class="min-w-0 truncate text-end font-mono text-foreground">
 							{String(job.project || "").slice(0, 8)}{#if project} — {project.name}{/if}
 						</dd>
 					</div>
@@ -176,7 +176,7 @@
 					</div>
 					<div class="flex items-baseline justify-between gap-3">
 						<dt class="shrink-0 text-muted-foreground">Priority</dt>
-						<dd class="tabular-nums text-foreground/80">{toInt(job.priority)}</dd>
+						<dd class="tabular-nums text-foreground">{toInt(job.priority)}</dd>
 					</div>
 				</dl>
 			</section>
@@ -188,19 +188,19 @@
 				<dl class="flex flex-col gap-2 p-5 text-xs">
 					<div class="flex items-baseline justify-between gap-3">
 						<dt class="text-muted-foreground">Created</dt>
-						<dd class="tabular-nums text-foreground/80">{locDt(job.created)}</dd>
+						<dd class="tabular-nums text-foreground">{locDt(job.created)}</dd>
 					</div>
 					<div class="flex items-baseline justify-between gap-3">
 						<dt class="text-muted-foreground">Started</dt>
-						<dd class="tabular-nums text-foreground/80">{job.startedAt ? locDt(job.startedAt) : "—"}</dd>
+						<dd class="tabular-nums text-foreground">{job.startedAt ? locDt(job.startedAt) : "—"}</dd>
 					</div>
 					<div class="flex items-baseline justify-between gap-3">
 						<dt class="text-muted-foreground">Finished</dt>
-						<dd class="tabular-nums text-foreground/80">{job.finishedAt ? locDt(job.finishedAt) : "—"}</dd>
+						<dd class="tabular-nums text-foreground">{job.finishedAt ? locDt(job.finishedAt) : "—"}</dd>
 					</div>
 					<div class="flex items-baseline justify-between gap-3">
 						<dt class="text-muted-foreground">Ready since</dt>
-						<dd class="tabular-nums text-foreground/80">{job.availableAt ? locDt(job.availableAt) : "—"}</dd>
+						<dd class="tabular-nums text-foreground">{job.availableAt ? locDt(job.availableAt) : "—"}</dd>
 					</div>
 					{#if job.nextRetryAt}
 						<div class="flex items-baseline justify-between gap-3">
@@ -237,19 +237,19 @@
 				<dl class="flex flex-col gap-2 p-5 text-xs">
 					<div class="flex items-baseline justify-between gap-3">
 						<dt class="text-muted-foreground">Worker</dt>
-						<dd class="min-w-0 truncate font-mono text-foreground/80" dir="ltr">{job.lockedBy || "—"}</dd>
+						<dd class="min-w-0 truncate font-mono text-foreground" dir="ltr">{job.lockedBy || "—"}</dd>
 					</div>
 					<div class="flex items-baseline justify-between gap-3">
 						<dt class="text-muted-foreground">Locked by</dt>
-						<dd class="tabular-nums text-foreground/80">{job.lockedAt ? locDt(job.lockedAt) : "—"}</dd>
+						<dd class="tabular-nums text-foreground">{job.lockedAt ? locDt(job.lockedAt) : "—"}</dd>
 					</div>
 					<div class="flex items-baseline justify-between gap-3">
 						<dt class="text-muted-foreground">Lease expiry</dt>
-						<dd class="tabular-nums text-foreground/80">{job.leaseExpiresAt ? locDt(job.leaseExpiresAt) : "—"}</dd>
+						<dd class="tabular-nums text-foreground">{job.leaseExpiresAt ? locDt(job.leaseExpiresAt) : "—"}</dd>
 					</div>
 					<div class="flex items-baseline justify-between gap-3">
 						<dt class="text-muted-foreground">Heartbeat</dt>
-						<dd class="tabular-nums text-foreground/80">{job.heartbeatAt ? locDt(job.heartbeatAt) : "—"}</dd>
+						<dd class="tabular-nums text-foreground">{job.heartbeatAt ? locDt(job.heartbeatAt) : "—"}</dd>
 					</div>
 				</dl>
 			</section>
@@ -261,11 +261,11 @@
 					</div>
 					<div class="flex flex-col gap-2 p-5 text-xs">
 						<p class="font-mono font-semibold text-destructive" dir="ltr">{job.errorCode}</p>
-						<p class="leading-relaxed text-foreground/80">{job.errorMessage}</p>
+						<p class="leading-relaxed text-foreground">{job.errorMessage}</p>
 						{#if isAdmin && job.errorDetails}
 							<details>
 								<summary class="cursor-pointer select-none text-xs text-destructive">Technical details (admin)</summary>
-								<pre class="mt-2 max-h-60 overflow-auto rounded-[10px] border border-destructive/20 bg-destructive/5 p-2 font-mono" dir="ltr">{JSON.stringify(job.errorDetails, null, 2)}</pre>
+								<pre class="mt-2 max-h-60 overflow-auto rounded-lg border border-destructive/20 bg-destructive/5 p-2 font-mono" dir="ltr">{JSON.stringify(job.errorDetails, null, 2)}</pre>
 							</details>
 						{/if}
 					</div>
@@ -286,34 +286,34 @@
 			<div class="p-5">
 				<div id="job-timeline" class="flex flex-col gap-2 text-xs">
 					{#each events as e, i (e.id || `${e.eventType}-${e.created}-${e.message}-${i}`)}
-						<div class="flex items-start gap-3 rounded-[10px] border border-border px-3 py-2.5">
+						<div class="flex items-start gap-3 rounded-lg border border-border px-3 py-2.5">
 							<span class="mt-0.5 shrink-0">
 								<StatusBadge
 									status={e.eventType}
 									label={statusLabel(String(e.eventType))}
-									class="h-5 px-2 text-[0.6875rem]"
+									class="h-5 px-2 text-xs"
 								/>
 							</span>
 							<div class="min-w-0 flex-1">
-								<p class="break-words leading-relaxed text-foreground/80">{e.message}</p>
+								<p class="break-words leading-relaxed text-foreground">{e.message}</p>
 								{#if e.eventType === "provider_call" && e.metadata}
-									<p class="mt-0.5 truncate font-mono text-[0.7rem] text-muted-foreground" dir="ltr">
+									<p class="mt-0.5 truncate font-mono text-xs text-muted-foreground" dir="ltr">
 										{e.metadata.provider}/{e.metadata.model} — {e.metadata.operation} — {e.metadata.latency_ms}ms{#if e.metadata.success} ✓{:else} ✗ {e.metadata.error_category}{/if}{#if e.metadata.retries} ({e.metadata.retries} retries){/if}{#if e.metadata.prompt_tokens !== null && e.metadata.prompt_tokens !== undefined} — {e.metadata.prompt_tokens}+{e.metadata.completion_tokens} tokens{/if}
 									</p>
 								{/if}
 								{#if e.eventType === "job.retry_scheduled" && e.metadata}
-									<p class="mt-0.5 text-[0.7rem] text-warning">
+									<p class="mt-0.5 text-xs text-warning">
 										Attempt {e.metadata.attempt}/{e.metadata.max_attempts} — delay {e.metadata.delay_seconds}s
 									</p>
 								{/if}
 								{#if metadataFor(e) && !["provider_call", "job.retry_scheduled"].includes(String(e.eventType)) && isAdmin}
 									<details class="mt-1">
-										<summary class="cursor-pointer text-[0.7rem] text-muted-foreground">Data</summary>
-										<pre class="mt-1 max-h-40 overflow-auto rounded-[10px] bg-muted/60 p-2 font-mono" dir="ltr">{JSON.stringify(e.metadata, null, 2)}</pre>
+										<summary class="cursor-pointer text-xs text-muted-foreground">Data</summary>
+										<pre class="mt-1 max-h-40 overflow-auto rounded-lg bg-muted/60 p-2 font-mono" dir="ltr">{JSON.stringify(e.metadata, null, 2)}</pre>
 									</details>
 								{/if}
 							</div>
-							<span class="shrink-0 whitespace-nowrap text-[0.7rem] tabular-nums text-muted-foreground">{locDt(e.created)}</span>
+							<span class="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">{locDt(e.created)}</span>
 						</div>
 					{:else}
 						<p class="py-6 text-center text-xs text-muted-foreground">No events recorded.</p>

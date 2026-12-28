@@ -65,7 +65,7 @@
 	}
 </script>
 
-<PageHeader title="Events" subtitle="System and job event history across every project you can access." eyebrow="Monitoring">
+<PageHeader title="Events" subtitle="System and job event history across every project you can access.">
 	<Button variant="ghost" size="sm" href="/jobs">All jobs</Button>
 </PageHeader>
 
@@ -81,7 +81,7 @@
 	</div>
 {:else}
 	<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-		<div class="flex items-center gap-1 rounded-[10px] border border-border p-0.5" role="group" aria-label="Filter by level">
+		<div class="flex items-center gap-1 rounded-lg border border-border p-0.5" role="group" aria-label="Filter by level">
 			<a
 				href="/logs"
 				aria-current={!levelFilter ? "true" : "false"}
@@ -135,11 +135,11 @@
 
 						<div class="min-w-0 flex-1">
 							<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-								<StatusBadge status={eventType} label={statusLabel(eventType)} class="h-5 px-2 text-[0.6875rem]" />
-								<p class="min-w-0 break-words text-sm leading-relaxed text-foreground/80">{e.message || "—"}</p>
+								<StatusBadge status={eventType} label={statusLabel(eventType)} class="h-5 px-2 text-xs" />
+								<p class="min-w-0 break-words text-sm leading-relaxed text-foreground">{e.message || "—"}</p>
 							</div>
 							{#if e.project || e.job}
-								<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.7rem] text-muted-foreground">
+								<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
 									{#if e.project}
 										<a href={`/projects/${e.project}`} class="inline-flex items-center gap-1 hover:text-primary">
 											<span class="uppercase tracking-[0.073em]">Website</span>
@@ -159,13 +159,13 @@
 						<div class="flex flex-none items-center gap-2">
 							{#if metadata}
 								<details class="relative">
-									<summary class="cursor-pointer list-none rounded-[8px] px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden">Data</summary>
+									<summary class="cursor-pointer list-none rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden">Data</summary>
 									<div class="absolute end-0 z-30 mt-1 max-h-60 w-80 max-w-[calc(100vw-2rem)] overflow-auto rounded-xl border border-border bg-popover p-3 font-mono text-xs text-popover-foreground shadow-xl">
 										<pre class="whitespace-pre-wrap break-words">{JSON.stringify(metadata, null, 2)}</pre>
 									</div>
 								</details>
 							{/if}
-							<span class="whitespace-nowrap text-[0.7rem] tabular-nums text-muted-foreground">{locDt(e.created)}</span>
+							<span class="whitespace-nowrap text-xs tabular-nums text-muted-foreground">{locDt(e.created)}</span>
 						</div>
 					</li>
 				{/each}

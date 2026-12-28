@@ -144,52 +144,45 @@
 		<Button variant="outline" size="sm" class="mt-3" onclick={() => void load()}>Try again</Button>
 	</div>
 {:else if !ctx}
-	<div class="animate-pulse-soft space-y-5" aria-busy="true">
-		<div class="h-24 rounded-[18px] border border-border bg-card"></div>
-		<div class="h-11 rounded-full border border-border bg-card"></div>
-		<div class="h-80 rounded-[18px] border border-border bg-card"></div>
+	<div class="animate-pulse-soft space-y-4" aria-busy="true">
+		<div class="h-16 rounded-xl border border-border bg-card"></div>
+		<div class="h-9 w-2/3 rounded-lg border border-border bg-card"></div>
+		<div class="h-80 rounded-xl border border-border bg-card"></div>
 	</div>
 {:else}
 	{#if loadError}
-		<div class="mb-4 rounded-[11px] border border-warning/30 bg-warning/5 px-3.5 py-2.5 text-sm text-warning">
+		<div class="mb-4 rounded-lg border border-warning/30 bg-warning/5 px-3.5 py-2.5 text-sm text-warning">
 			{loadError}
 		</div>
 	{/if}
 
-	<header class="mb-5 motion-safe:animate-rise">
+	<header class="mb-4">
 		<a
 			href="/projects"
-			class="group mb-4 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+			class="group mb-3 inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
 		>
-			<ArrowLeft class="size-3.5 transition-transform duration-150 group-hover:-translate-x-0.5" aria-hidden="true" />
+			<ArrowLeft class="size-3.5 transition-transform duration-100 group-hover:-translate-x-0.5" aria-hidden="true" />
 			All websites
 		</a>
 
 		<div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-			<div class="flex min-w-0 items-start gap-3.5">
+			<div class="flex min-w-0 items-start gap-3">
 				<span
-					class="relative grid size-12 flex-none place-items-center overflow-hidden rounded-[15px] bg-foreground text-lg font-extrabold uppercase text-background shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_10px_24px_-12px_rgb(0_0_0/0.45)]"
+					class="grid size-10 flex-none place-items-center rounded-lg bg-foreground text-base font-bold uppercase text-background"
 					aria-hidden="true"
 				>
-					<span class="absolute inset-0 bg-[radial-gradient(90%_90%_at_20%_0%,color-mix(in_oklab,var(--primary)_55%,transparent),transparent_70%)] opacity-60"></span>
-					<span class="relative">{String(project.name || "?").slice(0, 1)}</span>
+					{String(project.name || "?").slice(0, 1)}
 				</span>
 				<div class="min-w-0">
 					<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-						<h1 class="truncate text-2xl font-extrabold leading-tight tracking-[-0.035em] sm:text-[1.85rem]">{project.name}</h1>
-						<span
-							class={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[0.68rem] font-semibold ${
-								project.status === "inactive"
-									? "border-border bg-muted text-muted-foreground"
-									: "border-success/15 bg-success/10 text-success"
-							}`}
-						>
-							<span class={`size-1.5 rounded-full ${project.status === "inactive" ? "bg-muted-foreground/60" : "bg-success"}`} aria-hidden="true"></span>
+						<h1 class="truncate text-xl font-semibold leading-tight tracking-[-0.025em] sm:text-2xl">{project.name}</h1>
+						<span class="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+							<span class={`size-1.5 rounded-full ${project.status === "inactive" ? "bg-muted-foreground/50" : "bg-success"}`} aria-hidden="true"></span>
 							{project.status === "inactive" ? "Paused" : "Active"}
 						</span>
 					</div>
 					<p class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-						<span class="truncate font-mono text-[0.7rem] tracking-[0.02em]" dir="ltr">{project.slug}</span>
+						<span class="truncate font-mono" dir="ltr">{project.slug}</span>
 						<span aria-hidden="true">·</span>
 						<span>Website workspace</span>
 					</p>
@@ -198,15 +191,15 @@
 
 			<div class="flex flex-wrap items-center gap-1.5">
 				<label
-					class="flex h-9 items-center gap-2 rounded-[11px] border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground shadow-[0_1px_2px_rgb(0_0_0/0.03)]"
+					class="flex h-8 items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground"
 				>
 					<Switch checked={project.status !== "inactive"} disabled={busy} onCheckedChange={toggleStatus} size="sm" aria-label="Website active" />
 					<span>{project.status === "inactive" ? "Paused" : "Active"}</span>
 				</label>
-				<Button href={`/projects/${projectId}?tab=topics`} size="sm" class="h-9">
+				<Button href={`/projects/${projectId}?tab=topics`} size="sm">
 					Continue writing
 				</Button>
-				<Button variant="outline" size="sm" class="h-9" onclick={runIndex} disabled={busy}>
+				<Button variant="outline" size="sm" onclick={runIndex} disabled={busy}>
 					<RefreshCw class={`size-3.5 ${busy ? "animate-spin" : ""}`} />
 					<span class="hidden sm:inline">Refresh site content</span>
 					<span class="sr-only sm:hidden">Refresh site content</span>
@@ -217,7 +210,7 @@
 							<button
 								{...props}
 								type="button"
-								class="grid size-9 place-items-center rounded-[11px] border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground"
+								class="grid size-8 place-items-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground"
 								aria-label="More actions"
 							>
 								<MoreHorizontal class="size-4" />
@@ -234,23 +227,22 @@
 		</div>
 	</header>
 
-	<div class="flex flex-col gap-6">
+	<div class="flex flex-col gap-5">
 		<nav
 			bind:this={stripEl}
-			class="sticky top-[calc(3.75rem_+_env(safe-area-inset-top))] z-20 -mx-4 border-y border-border bg-background/88 px-4 py-2 backdrop-blur-xl sm:-mx-7 sm:px-7 md:top-0 md:-mx-9 md:px-9 lg:-mx-12 lg:px-12"
+			class="sticky top-[calc(3.5rem_+_env(safe-area-inset-top))] z-20 -mx-4 border-b border-border bg-background px-4 sm:-mx-6 sm:px-6 md:top-0 md:-mx-8 md:px-8 lg:-mx-10 lg:px-10"
 			aria-label="Website sections"
 		>
-			<div class="flex flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap lg:gap-y-1.5 lg:overflow-visible">
+			<div class="flex flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 				{#each allTabs as t, i (t.key)}
 					{#if i > 0 && allTabs[i - 1].group !== t.group}
-						<span class="mx-1.5 h-4 w-px flex-none bg-border lg:hidden" aria-hidden="true"></span>
-						<span class="hidden lg:block lg:basis-full" aria-hidden="true"></span>
+						<span class="mx-1.5 h-4 w-px flex-none bg-border" aria-hidden="true"></span>
 					{/if}
 					<a
 						href={`/projects/${projectId}?tab=${t.key}`}
 						data-tab={t.key}
 						aria-current={activeVisible === t.key ? "page" : undefined}
-						class="whitespace-nowrap rounded-full border border-transparent px-3 py-1.5 text-[0.8125rem] font-medium text-muted-foreground transition-[color,background-color,border-color,box-shadow] duration-150 hover:bg-muted hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground aria-[current=page]:shadow-[0_4px_12px_-6px_color-mix(in_oklab,var(--primary)_80%,transparent)]"
+						class="-mb-px whitespace-nowrap border-b-2 border-transparent px-2.5 py-2.5 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
 					>
 						{t.label}
 					</a>
@@ -258,7 +250,7 @@
 			</div>
 		</nav>
 
-		<div class="min-w-0 motion-safe:animate-fade">
+		<div class="min-w-0">
 			{#key tab}
 				<Lazy loader={TAB_LOADERS[tab] ?? TAB_LOADERS.overview} props={tabProps} />
 			{/key}

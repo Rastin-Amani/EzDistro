@@ -304,10 +304,10 @@
 	</div>
 	<div class="flex flex-wrap items-center gap-1.5">
 		<Button variant="ghost" size="sm" href={`/projects/${projectId}?tab=research`}><ArrowLeft class="size-4" /> All runs</Button>
-		<a class="inline-flex h-8 items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium hover:bg-muted" href={`/projects/${projectId}/research/${runId}/opportunities.csv`} download data-native>
+		<a class="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium hover:bg-muted" href={`/projects/${projectId}/research/${runId}/opportunities.csv`} download data-native>
 			<Download class="size-3.5" /> Export CSV
 		</a>
-		<a class="inline-flex h-8 items-center gap-1 rounded-[10px] px-2.5 text-xs font-medium hover:bg-muted" href={`/projects/${projectId}/research/${runId}/keywords.csv`} download data-native>
+		<a class="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium hover:bg-muted" href={`/projects/${projectId}/research/${runId}/keywords.csv`} download data-native>
 			Keywords CSV
 		</a>
 		{#if running}
@@ -320,7 +320,7 @@
 </header>
 
 {#if ga}
-	<div class={`mb-4 rounded-[10px] border px-4 py-2.5 text-sm ${ga === "connected" ? "border-success/30 bg-success/5 text-success" : "border-warning/30 bg-warning/5 text-warning"}`}>
+	<div class={`mb-4 rounded-lg border px-4 py-2.5 text-sm ${ga === "connected" ? "border-success/30 bg-success/5 text-success" : "border-warning/30 bg-warning/5 text-warning"}`}>
 		{#if ga === "connected"}Google Ads connected.
 		{:else if ga === "unconfigured"}Google Ads OAuth is not configured for this project yet.
 		{:else if ga === "denied"}Google Ads access was denied.
@@ -347,7 +347,7 @@
 			<div class="flex items-center gap-2 text-xs">
 				{#if running}
 					<span class="inline-flex items-center gap-1.5 font-semibold">
-						<span class="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" aria-hidden="true"></span>
+						<span class="size-1.5 rounded-full bg-primary" aria-hidden="true"></span>
 						{currentStageLabel || "Starting"}
 					</span>
 				{:else}
@@ -364,7 +364,7 @@
 				{#each STAGES as [key, label], i (key)}
 					{@const st = stageState(i)}
 					<li class="flex items-center gap-2 text-xs" aria-current={st === "active" ? "step" : undefined}>
-						<span class={`size-2.5 shrink-0 rounded-full ${st === "done" ? "bg-success" : st === "failed" ? "bg-destructive" : st === "active" ? "bg-primary motion-safe:animate-pulse" : "bg-muted"}`} aria-hidden="true"></span>
+						<span class={`size-2.5 shrink-0 rounded-full ${st === "done" ? "bg-success" : st === "failed" ? "bg-destructive" : st === "active" ? "bg-primary" : "bg-muted"}`} aria-hidden="true"></span>
 						<span class={st === "active" || st === "failed" ? "font-semibold" : "text-muted-foreground"}>{label}</span>
 					</li>
 				{/each}
@@ -372,8 +372,8 @@
 			{#if metrics.length}
 				<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
 					{#each metrics as m (m.label)}
-						<div class="rounded-[10px] border border-border bg-muted/30 px-3 py-2">
-							<p class="truncate text-[0.7rem] text-muted-foreground">{m.label}</p>
+						<div class="rounded-lg border border-border bg-muted/30 px-3 py-2">
+							<p class="truncate text-xs text-muted-foreground">{m.label}</p>
 							<p class="mt-0.5 text-lg font-bold tabular-nums">{locInt(m.value)}</p>
 						</div>
 					{/each}
@@ -385,7 +385,7 @@
 				{:else}{run.status}{#if run.created} · started {locDt(run.created)}{/if}{/if}
 			</p>
 			{#if run.errorMessage}
-				<div class="rounded-[10px] border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{run.errorMessage}</div>
+				<div class="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{run.errorMessage}</div>
 			{/if}
 			{#if listOf(run.logs).length}
 				<details class="border-t border-border pt-3">
@@ -394,7 +394,7 @@
 						{#each listOf<Record<string, any>>(run.logs) as entry, i (i)}
 							<li class="flex items-start gap-2">
 								<span class="shrink-0 tabular-nums text-muted-foreground">{locDt(entry.created)}</span>
-								<Badge variant="secondary" class="shrink-0 text-[0.65rem]">{entry.eventType}</Badge>
+								<Badge variant="secondary" class="shrink-0 text-xs">{entry.eventType}</Badge>
 								<span>{entry.message}</span>
 							</li>
 						{/each}
@@ -439,7 +439,7 @@
 						<div>
 							<p class="text-xs text-muted-foreground">Avg monthly searches</p>
 							<p class="text-lg font-semibold tabular-nums">{locInt(metric.avgMonthlySearches)}</p>
-							<p class="text-[0.7rem] text-muted-foreground">Google Ads</p>
+							<p class="text-xs text-muted-foreground">Google Ads</p>
 						</div>
 						<div>
 							<p class="text-xs text-muted-foreground">Avg CPC</p>
@@ -463,7 +463,7 @@
 									<div class="flex-1 rounded-t-sm bg-primary/40" style={`height: ${Math.max(2, h)}%`} title={`${v.year}-${String(v.month).padStart(2, "0")}: ${v.monthlySearches}`}></div>
 								{/each}
 							</div>
-							<div class="mt-1 flex justify-between text-[0.7rem] text-muted-foreground"><span>{volumes[0]?.year}</span><span>{volumes[volumes.length - 1]?.year}</span></div>
+							<div class="mt-1 flex justify-between text-xs text-muted-foreground"><span>{volumes[0]?.year}</span><span>{volumes[volumes.length - 1]?.year}</span></div>
 						</div>
 					{/if}
 					<div>
@@ -527,7 +527,7 @@
 				{#if kwRows.length}
 					<div class="overflow-x-auto">
 						<table class="w-full text-sm">
-							<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+							<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 								<tr>
 									<th class="px-3 py-2 font-medium">Keyword</th>
 									<th class="px-3 py-2 text-end font-medium">Searches</th>
@@ -572,7 +572,7 @@
 	{:else if activeTab === "serp"}
 		<div class="flex flex-col gap-4">
 			{#if !tabCtx.configured}
-				<div class="rounded-[10px] border border-info/30 bg-info/5 px-4 py-3 text-sm leading-relaxed">
+				<div class="rounded-lg border border-info/30 bg-info/5 px-4 py-3 text-sm leading-relaxed">
 					<p class="font-medium">Research is running in Google Ads + site intelligence mode.</p>
 					<p class="mt-1 text-xs text-muted-foreground">No paid SERP provider is configured, so live ranking positions, People Also Ask, featured snippets and related searches are simply not collected — nothing else changes. Connect a SERP provider in <a class="text-primary hover:underline" href={`/projects/${projectId}?tab=integrations`}>Connections</a> and re-run with a SERP budget.</p>
 				</div>
@@ -586,7 +586,7 @@
 				<section class="surface overflow-hidden">
 					<div class="overflow-x-auto">
 						<table class="w-full text-sm">
-							<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+							<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 								<tr><th class="px-3 py-2 font-medium">Keyword</th><th class="px-3 py-2 font-medium">Provider</th><th class="px-3 py-2 text-end font-medium">Results</th><th class="px-3 py-2 font-medium">Observed</th><th class="px-3 py-2"></th></tr>
 							</thead>
 							<tbody class="divide-y divide-border">
@@ -639,7 +639,7 @@
 				{#if listOf<Record<string, any>>(tabCtx.pages).length}
 					<div class="overflow-x-auto">
 						<table class="w-full text-sm">
-							<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+							<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 								<tr><th class="px-3 py-2 font-medium">Domain</th><th class="px-3 py-2 font-medium">Title</th><th class="px-3 py-2 font-medium">Type</th><th class="px-3 py-2 text-end font-medium">Words</th><th class="px-3 py-2 font-medium">Status</th><th class="px-3 py-2 font-medium">Fetched</th><th class="px-3 py-2"></th></tr>
 							</thead>
 							<tbody class="divide-y divide-border">
@@ -657,8 +657,8 @@
 										<td class="px-3 py-2.5 text-end">
 											{#if p.headings && (listOf(p.headings.h1).length || listOf(p.headings.h2).length || listOf(p.headings.h3).length)}
 												<details class="relative text-end">
-													<summary class="inline-flex cursor-pointer list-none rounded-[8px] px-2 py-1 text-xs font-medium hover:bg-muted">Headings</summary>
-													<ul class="absolute end-0 z-30 mt-1 w-72 rounded-[10px] border border-border bg-card p-2 text-start text-xs shadow-lg">
+													<summary class="inline-flex cursor-pointer list-none rounded-md px-2 py-1 text-xs font-medium hover:bg-muted">Headings</summary>
+													<ul class="absolute end-0 z-30 mt-1 w-72 rounded-lg border border-border bg-card p-2 text-start text-xs shadow-lg">
 														{#each listOf<string>(p.headings.h1).slice(0, 5) as h (h)}<li class="truncate">H1 · {h}</li>{/each}
 														{#each listOf<string>(p.headings.h2).slice(0, 10) as h (h)}<li class="truncate">H2 · {h}</li>{/each}
 														{#each listOf<string>(p.headings.h3).slice(0, 10) as h (h)}<li class="truncate">H3 · {h}</li>{/each}
@@ -721,7 +721,7 @@
 					</div>
 					<div class="overflow-x-auto">
 						<table class="w-full text-sm">
-							<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+							<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 								<tr><th class="w-9 px-3 py-2"></th><th class="px-3 py-2 font-medium">Cluster</th><th class="px-3 py-2 text-end font-medium">Keywords</th><th class="px-3 py-2 font-medium">Method</th><th class="px-3 py-2 font-medium">Primary keyword</th><th class="px-3 py-2 font-medium">Decision</th><th class="px-3 py-2 font-medium">Sample queries</th><th class="px-3 py-2"></th></tr>
 							</thead>
 							<tbody class="divide-y divide-border">
@@ -784,13 +784,13 @@
 				{#if listOf<Record<string, any>>(tabCtx.gaps).length}
 					<div class="overflow-x-auto">
 						<table class="w-full text-sm">
-							<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+							<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 								<tr><th class="px-3 py-2 font-medium">Type</th><th class="px-3 py-2 font-medium">Topic / keyword</th><th class="px-3 py-2 text-end font-medium">Demand</th><th class="px-3 py-2 text-end font-medium">Competitors</th><th class="px-3 py-2 text-end font-medium">You</th><th class="px-3 py-2 text-end font-medium">Score</th></tr>
 							</thead>
 							<tbody class="divide-y divide-border">
 								{#each listOf<Record<string, any>>(tabCtx.gaps) as g, i (i)}
 									<tr class="transition-colors hover:bg-muted/30">
-										<td class="px-3 py-2.5"><Badge variant="secondary" class="text-[0.65rem]">{GAP_LABELS[String(g.gapType)] ?? g.gapType}</Badge></td>
+										<td class="px-3 py-2.5"><Badge variant="secondary" class="text-xs">{GAP_LABELS[String(g.gapType)] ?? g.gapType}</Badge></td>
 										<td class="px-3 py-2.5 text-sm">{g.keyword || "—"}</td>
 										<td class="px-3 py-2.5 text-end text-xs tabular-nums">{locInt(g.demand)}</td>
 										<td class="px-3 py-2.5 text-end text-xs tabular-nums">{locInt(g.competitorCoverage)}</td>
@@ -875,7 +875,7 @@
 										<div class="min-w-0">
 											<p class="text-sm font-medium">{idea.title}</p>
 											<div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-												<Badge variant="secondary" class="text-[0.65rem]">{idea.action}</Badge>
+												<Badge variant="secondary" class="text-xs">{idea.action}</Badge>
 												{#if idea.intent}<span>{idea.intent}</span>{/if}
 												{#if idea.contentType}<span>· {idea.contentType}</span>{/if}
 												{#if idea.searchVolume}<span>· {locInt(idea.searchVolume)} searches/mo</span>{/if}
@@ -887,7 +887,7 @@
 									</div>
 									<div class="text-end">
 										<p class="text-lg font-semibold tabular-nums">{idea.opportunityScore ? Math.round(Number(idea.opportunityScore)) : 0}</p>
-										<p class="text-[0.7rem] text-muted-foreground">score</p>
+										<p class="text-xs text-muted-foreground">score</p>
 									</div>
 								</div>
 								{#if idea.recommendedAngle || idea.uniqueValueProposition}
@@ -910,7 +910,7 @@
 								{#if idea.evidence}
 									<details class="mt-2 text-xs">
 										<summary class="cursor-pointer text-muted-foreground">Evidence / provenance</summary>
-										<pre class="mt-1 overflow-x-auto rounded-[8px] bg-muted/50 p-2 text-[0.7rem] text-muted-foreground">{JSON.stringify(idea.evidence, null, 2)}</pre>
+										<pre class="mt-1 overflow-x-auto rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">{JSON.stringify(idea.evidence, null, 2)}</pre>
 									</details>
 								{/if}
 								<div class="mt-2 flex flex-wrap items-center gap-1.5">
@@ -946,7 +946,7 @@
 
 {#snippet stat(label: string, value: unknown, intFormat = false)}
 	<div class="surface min-w-0 p-4">
-		<p class="mono-label text-[0.65rem] text-muted-foreground">{label}</p>
+		<p class="mono-label text-xs text-muted-foreground">{label}</p>
 		<p class="mt-1 text-2xl font-extrabold tabular-nums">{intFormat ? locInt(value ?? 0) : toInt(value ?? 0)}</p>
 	</div>
 {/snippet}

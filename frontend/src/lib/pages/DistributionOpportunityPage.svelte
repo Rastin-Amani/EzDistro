@@ -268,12 +268,12 @@
 		</header>
 
 		{#if o.sourceStale}
-			<div class="rounded-[10px] border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
+			<div class="rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
 				The source article changed after this draft was written. Re-read it before publishing, then regenerate or edit the draft.
 			</div>
 		{/if}
 		{#if o.provisional}
-			<div class="rounded-[10px] border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
+			<div class="rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
 				Provisional recommendation: no live research source confirmed this destination or its current rules. Verify the community, the discussion and its link policy before posting.
 			</div>
 		{/if}
@@ -285,7 +285,7 @@
 						<h2 class="mono-label text-muted-foreground">Contribution</h2>
 						<div class="flex items-center gap-1.5">
 							{#if o.draftVersion}
-								<Badge variant="secondary" class="text-[0.65rem] tabular-nums">
+								<Badge variant="secondary" class="text-xs tabular-nums">
 									v{o.draftVersion}{o.draftEdited ? " · edited" : ""}
 								</Badge>
 							{/if}
@@ -456,7 +456,7 @@
 								<ul class="mt-1 flex flex-col gap-2">
 									{#each links as l, i (i)}
 										<li class={`text-xs leading-relaxed ${!l.include ? "opacity-50" : ""}`}>
-											<Badge variant="secondary" class="text-[0.65rem]">{l.kind || "supporting"}</Badge>
+											<Badge variant="secondary" class="text-xs">{l.kind || "supporting"}</Badge>
 											<b>{l.anchor || "anchor"}</b>
 											{#if l.url}
 												<a class="mt-0.5 block break-all text-primary hover:underline" href={l.url} target="_blank" rel="noopener">{l.url}</a>
@@ -510,7 +510,7 @@
 								<p class="mono-label text-muted-foreground">Automatic publishing</p>
 								<select
 									name="account_id"
-									class="h-9 w-full rounded-[10px] border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring"
+									class="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring"
 									aria-label="Publishing account"
 								>
 									<option value="">Choose an account…</option>
@@ -546,7 +546,7 @@
 								/>
 								<select
 									name="account_id"
-									class="h-9 w-full rounded-[10px] border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring"
+									class="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring"
 									aria-label="Account for the schedule"
 								>
 									<option value="">Choose an account…</option>
@@ -584,7 +584,7 @@
 						<label class="flex flex-col gap-1.5">
 							<span class="mono-label text-muted-foreground">Waiting on</span>
 							<select
-								class="h-9 w-full rounded-[10px] border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring"
+								class="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring"
 								value={dependency}
 								onchange={(e) => void updateDependency((e.currentTarget as HTMLSelectElement).value)}
 							>

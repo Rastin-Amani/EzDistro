@@ -252,7 +252,7 @@
 		</section>
 
 		{#if rec.message}
-			<div class={`flex items-start gap-2 rounded-[10px] border px-4 py-3 text-sm ${["improve_first", "no_opportunity"].includes(String(rec.kind)) || rec.provisional ? "border-warning/30 bg-warning/5 text-warning" : "border-info/30 bg-info/5 text-info"}`}>
+			<div class={`flex items-start gap-2 rounded-lg border px-4 py-3 text-sm ${["improve_first", "no_opportunity"].includes(String(rec.kind)) || rec.provisional ? "border-warning/30 bg-warning/5 text-warning" : "border-info/30 bg-info/5 text-info"}`}>
 				<CircleAlert class="mt-0.5 size-4 flex-none" />
 				<span class="leading-relaxed">{rec.message}</span>
 			</div>
@@ -283,7 +283,7 @@
 							<ul class="flex flex-col gap-1.5 text-xs">
 								{#each underCovered.slice(0, 12) as page, i (page.url ?? i)}
 									<li class="flex items-center gap-2">
-										<Badge variant="secondary" class="text-[0.65rem]">{page.kind}</Badge>
+										<Badge variant="secondary" class="text-xs">{page.kind}</Badge>
 										<a class="min-w-0 flex-1 truncate hover:text-primary" href={page.url} target="_blank" rel="noopener">{page.title}</a>
 									</li>
 								{/each}
@@ -327,7 +327,7 @@
 		{/if}
 
 		{#if !parasite && !sourcePublished}
-			<div class="flex items-start gap-2 rounded-[10px] border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
+			<div class="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
 				<CircleAlert class="mt-0.5 size-4 flex-none" />
 				<span class="leading-relaxed">This source has no live URL. Contributions are prepared with a link placeholder and stay marked <b>waiting for the source page</b> until it is published.</span>
 			</div>
@@ -393,7 +393,7 @@
 										<a class="text-xs text-primary hover:underline" href={o.publishedUrl} target="_blank" rel="noopener">Published piece</a>
 									{/if}
 									{#if o.publicationId}
-										<span class="font-mono text-[0.7rem] text-muted-foreground">id {o.publicationId}</span>
+										<span class="font-mono text-xs text-muted-foreground">id {o.publicationId}</span>
 									{/if}
 									<Button variant="ghost" size="xs" onclick={() => openPiece(o)}>
 										{o.draftBody ? "Open" : "Prepare"}

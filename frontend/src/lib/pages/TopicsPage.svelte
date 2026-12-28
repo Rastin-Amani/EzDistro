@@ -240,7 +240,7 @@
 	}
 </script>
 
-<PageHeader title="Topics" eyebrow={`Write · ${project.name || "Website"}`} subtitle={`${locInt(total)} items · ${project.name || ""}`}>
+<PageHeader title="Topics" subtitle={`${locInt(total)} items · ${project.name || ""}`}>
 	<Button variant="ghost" size="sm" href={`/projects/${projectId}?tab=topics`}>
 		<ArrowLeft class="size-4" /> Back to project
 	</Button>
@@ -255,7 +255,7 @@
 	</div>
 {:else if !ctx}
 	<div class="animate-pulse-soft space-y-4" aria-busy="true">
-		<div class="h-9 w-full max-w-xl rounded-[10px] bg-muted"></div>
+		<div class="h-9 w-full max-w-xl rounded-lg bg-muted"></div>
 		<div class="h-72 rounded-xl border border-border bg-card"></div>
 	</div>
 {:else}
@@ -277,7 +277,7 @@
 		<div class="flex flex-wrap items-center gap-1.5">
 			<button
 				type="button"
-				class={`rounded-[8px] px-2.5 py-1.5 text-xs font-medium transition-colors ${!statusFilter ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+				class={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${!statusFilter ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
 				onclick={() => go({ status: "", page: 1 })}
 			>
 				All ({allCount})
@@ -285,7 +285,7 @@
 			{#each statuses as s (s)}
 				<button
 					type="button"
-					class={`rounded-[8px] px-2.5 py-1.5 text-xs font-medium transition-colors ${statusFilter === s ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+					class={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${statusFilter === s ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
 					onclick={() => go({ status: s, page: 1 })}
 				>
 					{statusLabel(s)} ({counts[s] ?? 0})
@@ -298,7 +298,7 @@
 			{#each SORTS as s (s.key)}
 				<button
 					type="button"
-					class={`rounded-[8px] px-2 py-1 font-medium transition-colors ${sort === s.key ? "bg-secondary text-secondary-foreground" : "hover:bg-muted"}`}
+					class={`rounded-md px-2 py-1 font-medium transition-colors ${sort === s.key ? "bg-secondary text-secondary-foreground" : "hover:bg-muted"}`}
 					onclick={() => go({ sort: s.key, page: 1 })}
 				>
 					{s.label}
@@ -307,7 +307,7 @@
 		</div>
 
 		{#if selected.size}
-			<div class="flex flex-wrap items-center gap-2 rounded-[10px] border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-medium text-primary">
+			<div class="flex flex-wrap items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-medium text-primary">
 				<span>{selected.size} selected —</span>
 				<Button size="xs" onclick={() => bulk("generate")}>Generate article</Button>
 				<Button variant="ghost" size="xs" onclick={() => bulk("retry")}>Retry</Button>
@@ -320,7 +320,7 @@
 			{#if topics.length}
 				<div class="overflow-x-auto">
 					<table class="w-full text-sm">
-						<thead class="border-b border-border bg-muted/40 text-left text-[0.7rem] uppercase tracking-[0.073em] text-muted-foreground">
+						<thead class="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-[0.073em] text-muted-foreground">
 							<tr>
 								<th class="w-9 px-3 py-2"><Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Select all topics" /></th>
 								<th class="px-3 py-2 font-medium">Title</th>
@@ -337,7 +337,7 @@
 									<td class="px-3 py-2.5"><Checkbox checked={selected.has(String(t.id))} onCheckedChange={() => toggle(String(t.id))} aria-label={`Select ${t.title}`} /></td>
 									<td class="max-w-56 px-3 py-2.5">
 										<p class="truncate font-semibold">{t.title}</p>
-										{#if t.type}<Badge variant="secondary" class="mt-0.5 rounded-md px-1.5 py-0 text-[0.65rem]">{t.type}</Badge>{/if}
+										{#if t.type}<Badge variant="secondary" class="mt-0.5 rounded-md px-1.5 py-0 text-xs">{t.type}</Badge>{/if}
 									</td>
 									<td class="hidden px-3 py-2.5 text-xs md:table-cell">{t.keyword || "—"}</td>
 									<td class="hidden max-w-36 px-3 py-2.5 text-xs lg:table-cell">
@@ -425,7 +425,7 @@
 			<div class="flex flex-col gap-1.5"><Label for="topic-week">Week</Label><Input id="topic-week" type="number" bind:value={addForm.week} placeholder="Optional" /></div>
 		</div>
 		<div class="flex flex-col gap-1.5"><Label for="topic-url">Published URL</Label><Input id="topic-url" bind:value={addForm.url} placeholder="Optional" dir="ltr" /></div>
-		{#if addError}<p class="rounded-[10px] border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{addError}</p>{/if}
+		{#if addError}<p class="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{addError}</p>{/if}
 		<div class="flex justify-end gap-2 pt-1">
 			<Button type="button" variant="ghost" onclick={() => (addOpen = false)}>Cancel</Button>
 			<Button type="submit" disabled={addBusy}>{addBusy ? "Adding…" : "Add"}</Button>
@@ -485,7 +485,7 @@
 					{#each listOf<string>(mappingCtx.fields) as field (field)}
 						<div class="flex flex-col gap-1.5">
 							<Label for={`map-${field}`} class="text-xs">{mappingCtx.field_labels?.[field] ?? field}</Label>
-							<select id={`map-${field}`} class="h-9 w-full rounded-[10px] border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring" bind:value={mapping[field]}>
+							<select id={`map-${field}`} class="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring" bind:value={mapping[field]}>
 								<option value="-1">— Ignore —</option>
 								{#each listOf<Record<string, any>>(mappingCtx.columns) as c (c.index)}
 									<option value={String(c.index)}>{c.name}{#if c.samples} · {listOf(c.samples).join(", ")}{/if}</option>
