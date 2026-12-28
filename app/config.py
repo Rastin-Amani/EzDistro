@@ -12,7 +12,7 @@ class Settings(BaseSettings):
 
     # --- app ---
     env: str = "dev"  # dev | production
-    app_version: str = "1.36.2"
+    app_version: str = "1.37.0"
     app_name: str = "EzDistro Platform"
 
     # --- PocketBase ---
