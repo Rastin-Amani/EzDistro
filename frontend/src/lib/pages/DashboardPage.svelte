@@ -60,10 +60,10 @@
 	let total = $derived(planned + writing + review + published);
 
 	let stages = $derived([
-		{ label: "Planned", value: planned, note: "ideas to write", dot: "bg-muted-foreground/45", bar: "bg-muted-foreground/45" },
-		{ label: "Writing", value: writing, note: "articles in progress", dot: "bg-primary", bar: "bg-primary" },
-		{ label: "Ready", value: review, note: "to review or publish", dot: "bg-warning", bar: "bg-warning" },
-		{ label: "Published", value: published, note: "articles published", dot: "bg-success", bar: "bg-success" },
+		{ label: "Planned", value: planned, note: "ideas to write", dot: "bg-muted-foreground/50" },
+		{ label: "Writing", value: writing, note: "articles in progress", dot: "bg-primary" },
+		{ label: "Ready", value: review, note: "to review or publish", dot: "bg-warning" },
+		{ label: "Published", value: published, note: "articles published", dot: "bg-success" },
 	]);
 
 	let attentionProjects = $derived(
@@ -80,10 +80,10 @@
 	let statsStages = $derived(
 		stats
 			? [
-					{ label: "Ideas to write", value: toInt(stats.topics_planned), color: "bg-muted-foreground/45", live: false },
-					{ label: "Being written", value: toInt(stats.articles_writing), color: "bg-primary", live: true },
-					{ label: "Ready for your review", value: toInt(stats.articles_review), color: "bg-warning", live: false },
-					{ label: "Live on your site", value: toInt(stats.articles_published), color: "bg-success", live: false },
+					{ label: "Ideas to write", value: toInt(stats.topics_planned), dot: "bg-muted-foreground/50" },
+					{ label: "Being written", value: toInt(stats.articles_writing), dot: "bg-primary" },
+					{ label: "Ready for review", value: toInt(stats.articles_review), dot: "bg-warning" },
+					{ label: "Live on your site", value: toInt(stats.articles_published), dot: "bg-success" },
 				]
 			: [],
 	);
@@ -107,19 +107,9 @@
 		if (toInt(p.review)) return "Review articles";
 		return "Open content plan";
 	}
-
-	function avatarTone(p: Record<string, any>): string {
-		if (toInt(p.attention)) return "border-warning/25 bg-warning/10 text-warning";
-		if (toInt(p.review)) return "border-primary/20 bg-primary/10 text-primary";
-		return "border-border bg-muted/60 text-muted-foreground";
-	}
 </script>
 
-<PageHeader
-	title="Overview"
-	subtitle="Your content progress and the decisions that need you."
-	eyebrow="Across your websites"
->
+<PageHeader title="Overview" subtitle="Content progress and the decisions that need you.">
 	<Button href="/projects" variant="outline" size="sm">
 		<Globe class="size-3.5" />
 		Manage websites
@@ -127,97 +117,72 @@
 </PageHeader>
 
 {#if failedState === "error" && !ctx}
-	<div class="surface p-6 text-sm">
+	<div class="surface p-5 text-sm" role="alert">
 		<p class="font-semibold">Could not load your overview.</p>
 		<p class="mt-1 text-muted-foreground">Check your connection and try again.</p>
 		<Button variant="outline" size="sm" class="mt-4" onclick={() => void load()}>Try again</Button>
 	</div>
 {:else if !ctx}
-	<div class="grid animate-pulse-soft gap-5" aria-busy="true">
-		<div class="h-72 rounded-2xl border border-border bg-card"></div>
-		<div class="grid gap-5 lg:grid-cols-3">
-			<div class="h-72 rounded-2xl border border-border bg-card lg:col-span-2"></div>
-			<div class="h-52 rounded-2xl border border-border bg-card"></div>
-		</div>
+	<div class="animate-pulse-soft space-y-5" aria-busy="true">
+		<div class="h-40 rounded-xl border border-border bg-card"></div>
+		<div class="h-72 rounded-xl border border-border bg-card"></div>
 	</div>
 {:else}
-	<div class="flex flex-col gap-5">
+	<div class="flex flex-col gap-6">
 		<section class="surface overflow-hidden" aria-labelledby="content-progress-title">
-			<div class="paper-glow flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-border px-5 py-5 sm:px-7 sm:py-6">
-				<div class="min-w-0">
-					<p class="mono-label text-muted-foreground">Content pipeline</p>
-					<h2 id="content-progress-title" class="mt-1.5 text-xl font-extrabold tracking-[-0.03em] sm:text-2xl">
-						Everything in production
-					</h2>
+			<div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1.5 border-b border-border px-5 py-3.5 sm:px-6">
+				<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+					<h2 id="content-progress-title" class="text-base font-semibold tracking-[-0.015em]">Content pipeline</h2>
+					<p class="text-xs text-muted-foreground">Production totals, not traffic or rankings</p>
 				</div>
-				<div class="flex items-end gap-6">
-					<div class="text-end">
-						<p class="mono-label text-muted-foreground">Total</p>
-						<p class="mt-1 text-2xl font-extrabold leading-none tracking-[-0.045em] tabular-nums sm:text-3xl">{total}</p>
-					</div>
-					<div class="border-s border-border ps-6 text-end">
-						<p class="mono-label text-muted-foreground">Websites</p>
-						<p class="mt-1 text-2xl font-extrabold leading-none tracking-[-0.045em] tabular-nums sm:text-3xl">{projects.length}</p>
-					</div>
-				</div>
+				<p class="text-xs text-muted-foreground">
+					<span class="font-semibold tabular-nums text-foreground">{total}</span> items across
+					<span class="font-semibold tabular-nums text-foreground">{projects.length}</span>
+					{projects.length === 1 ? "website" : "websites"}
+				</p>
 			</div>
 			<ol class="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
 				{#each stages as stage (stage.label)}
-					{@const share = total ? Math.round((stage.value / total) * 100) : 0}
-					<li class="flex min-w-0 flex-col bg-card px-5 py-5 sm:px-6 sm:py-6">
-						<span class="flex items-center justify-between gap-2">
-							<span class="flex min-w-0 items-center gap-2">
-								<span class={`size-1.5 flex-none rounded-full ${stage.dot} ${stage.label === "Writing" && stage.value ? "motion-safe:animate-pulse" : ""}`} aria-hidden="true"></span>
-								<span class="truncate mono-label text-muted-foreground">{stage.label}</span>
-							</span>
-							<span class="font-mono text-[0.68rem] tabular-nums text-muted-foreground/70">{share}%</span>
+					<li class="flex min-w-0 flex-col bg-card px-5 py-4 sm:px-6 sm:py-5">
+						<span class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+							<span class={`size-1.5 flex-none rounded-full ${stage.dot}`} aria-hidden="true"></span>
+							{stage.label}
 						</span>
-						<span class="mt-4 text-[2.4rem] font-black leading-[0.88] tracking-[-0.055em] tabular-nums sm:text-[2.75rem]">{stage.value}</span>
-						<span class="mt-2.5 truncate text-xs text-muted-foreground sm:text-[0.8125rem]">{stage.note}</span>
-						<span class="mt-5 flex h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
-							<span
-								class={`${stage.bar} h-full rounded-full transition-[width] duration-700 ease-out`}
-								style={`width: ${stage.value ? Math.max(share, 3) : 0}%`}
-							></span>
-						</span>
+						<span class="mt-2 text-[1.85rem] font-bold leading-none tracking-[-0.04em] tabular-nums sm:text-[2.05rem]">{stage.value}</span>
+						<span class="mt-1.5 text-xs text-muted-foreground">{stage.note}</span>
 					</li>
 				{/each}
 			</ol>
-			<p class="flex items-center gap-2 border-t border-border bg-muted/25 px-5 py-3 text-xs text-muted-foreground sm:px-7">
-				<span class="size-1 flex-none rounded-full bg-muted-foreground/50" aria-hidden="true"></span>
-				Content production totals, not search traffic or ranking measurements.
-			</p>
 		</section>
 
-		<div class="grid items-start gap-5 lg:grid-cols-3">
-			<section class="surface min-w-0 overflow-hidden lg:col-span-2" aria-labelledby="attention-title">
-				<div class="flex items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
-					<h2 id="attention-title" class="flex items-center gap-2.5 text-sm font-bold tracking-[-0.01em]">
-						<span class="h-3.5 w-1 flex-none rounded-full bg-primary" aria-hidden="true"></span>
-						Needs your attention
-					</h2>
-					<span class="font-mono text-[0.68rem] text-muted-foreground">By website</span>
+		<div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
+			<section class="surface min-w-0 overflow-hidden" aria-labelledby="attention-title">
+				<div class="flex items-baseline justify-between gap-3 border-b border-border px-5 py-3.5 sm:px-6">
+					<h2 id="attention-title" class="text-sm font-semibold tracking-[-0.01em]">Needs your attention</h2>
+					<span class="text-xs tabular-nums text-muted-foreground">
+						{attention ? `${attention} project ${attention === 1 ? "task" : "tasks"} failed` : "All clear"}
+					</span>
 				</div>
 				<ul class="divide-y divide-border">
 					{#each attentionProjects as p (p.id)}
 						{@const urgent = toInt(p.attention) > 0}
-						<li class="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 transition-colors hover:bg-muted/35 sm:px-6">
+						<li class="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-5 py-3.5 transition-colors hover:bg-muted/35 sm:px-6">
 							<span
-								class={`grid size-10 flex-none place-items-center rounded-[11px] border text-sm font-extrabold uppercase shadow-[inset_0_1px_0_var(--card-highlight)] ${avatarTone(p)}`}
+								class="grid size-9 flex-none place-items-center rounded-lg border border-border bg-muted/40 text-xs font-bold uppercase text-foreground"
 								aria-hidden="true"
 							>
 								{String(p.name || "?").slice(0, 1)}
 							</span>
 							<div class="min-w-0 flex-1">
-								<h3 class="truncate text-sm font-bold tracking-[-0.01em]">{p.name}</h3>
-								<p class="mt-0.5 text-[0.8125rem] leading-relaxed text-muted-foreground">{narrative(p)}</p>
+								<h3 class="truncate text-sm font-semibold tracking-[-0.008em]">
+									<a href={`/projects/${p.id}?tab=overview`} class="rounded-sm underline-offset-4 hover:underline">{p.name}</a>
+								</h3>
+								<p class="mt-0.5 flex items-center gap-1.5 text-xs leading-relaxed text-muted-foreground">
+									{#if urgent}<span class="size-1.5 flex-none rounded-full bg-warning" aria-hidden="true"></span>{/if}
+									{narrative(p)}
+								</p>
 							</div>
-							<Button
-								variant={urgent ? "default" : "outline"}
-								size="sm"
-								href={narrativeHref(p)}
-								class="flex-none"
-							>
+							<Button variant="outline" size="sm" href={narrativeHref(p)} class="flex-none bg-card">
 								{narrativeCta(p)}
 								<ArrowRight class="size-3.5" />
 							</Button>
@@ -237,59 +202,48 @@
 				</ul>
 			</section>
 
-			<aside class="min-w-0 self-start">
-				<section class="surface overflow-hidden" aria-labelledby="behind-title">
-					<div class="border-b border-border px-5 py-4">
-						<h2 id="behind-title" class="flex items-center gap-2.5 text-sm font-bold tracking-[-0.01em]">
-							<span class="h-3.5 w-1 flex-none rounded-full bg-primary" aria-hidden="true"></span>
-							Behind the scenes
-						</h2>
-					</div>
-					<div class="flex flex-col p-2">
-						<a href="/jobs" class="group flex items-start gap-3 rounded-[12px] p-3 transition-colors hover:bg-muted/55">
-							<span class="grid size-10 flex-none place-items-center rounded-[11px] border border-border bg-muted/45 text-foreground/70 transition-colors group-hover:border-primary/25 group-hover:bg-primary/10 group-hover:text-primary" aria-hidden="true">
-								<CalendarClock class="size-[1.1rem]" strokeWidth={1.7} />
+			<aside class="surface min-w-0 overflow-hidden" aria-labelledby="behind-title">
+				<div class="border-b border-border px-5 py-3.5">
+					<h2 id="behind-title" class="text-sm font-semibold tracking-[-0.01em]">Behind the scenes</h2>
+				</div>
+				<div class="flex flex-col p-1.5">
+					<a href="/jobs" class="group flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/60">
+						<CalendarClock class="mt-0.5 size-4 flex-none text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+						<span class="min-w-0 flex-1">
+							<strong class="block text-sm font-medium">Activity</strong>
+							<span class="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+								{attention ? `${attention} ${attention === 1 ? "task" : "tasks"} to check` : "See what ran and what finished"}
 							</span>
-							<span class="min-w-0 flex-1">
-								<strong class="block text-sm font-semibold">Activity</strong>
-								<span class="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
-									{attention ? `${attention} ${attention === 1 ? "task" : "tasks"} to check` : "See what ran and what finished"}
-								</span>
-							</span>
-							<ArrowRight class="mt-1 size-3.5 flex-none text-muted-foreground/50 transition-all group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
-						</a>
-						<a href="/schedules" class="group flex items-start gap-3 rounded-[12px] p-3 transition-colors hover:bg-muted/55">
-							<span class="grid size-10 flex-none place-items-center rounded-[11px] border border-border bg-muted/45 text-foreground/70 transition-colors group-hover:border-primary/25 group-hover:bg-primary/10 group-hover:text-primary" aria-hidden="true">
-								<Clock class="size-[1.1rem]" strokeWidth={1.7} />
-							</span>
-							<span class="min-w-0 flex-1">
-								<strong class="block text-sm font-semibold">Automation</strong>
-								<span class="mt-0.5 block text-xs leading-relaxed text-muted-foreground">Know what happens next</span>
-							</span>
-							<ArrowRight class="mt-1 size-3.5 flex-none text-muted-foreground/50 transition-all group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
-						</a>
-					</div>
-				</section>
+						</span>
+						<ArrowRight class="mt-1 size-3.5 flex-none text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+					</a>
+					<a href="/schedules" class="group flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/60">
+						<Clock class="mt-0.5 size-4 flex-none text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+						<span class="min-w-0 flex-1">
+							<strong class="block text-sm font-medium">Automation</strong>
+							<span class="mt-0.5 block text-xs leading-relaxed text-muted-foreground">See what runs next</span>
+						</span>
+						<ArrowRight class="mt-1 size-3.5 flex-none text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+					</a>
+				</div>
 			</aside>
 		</div>
 
 		{#if stats}
 			<section class="surface overflow-hidden">
 				<Collapsible.Root bind:open={liveOpen}>
-					<Collapsible.Trigger class="flex min-h-[4.25rem] w-full items-center gap-3 px-5 py-4 text-left transition-colors hover:bg-muted/30 sm:px-6">
-						<span class="grid size-10 flex-none place-items-center rounded-[11px] border border-border bg-muted/45 text-primary" aria-hidden="true">
-							<Activity class="size-[1.1rem]" strokeWidth={1.8} />
-						</span>
+					<Collapsible.Trigger class="flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-muted/30 sm:px-6">
+						<Activity class="size-4 flex-none text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
 						<span class="min-w-0 flex-1">
-							<span class="flex flex-wrap items-center gap-2 text-sm font-bold tracking-[-0.01em]">
-								Is everything running?
+							<span class="flex flex-wrap items-center gap-2 text-sm font-semibold tracking-[-0.01em]">
+								System health
 								{#if toInt(stats.jobs_failed)}
-									<Badge variant="secondary" class="border-destructive/15 bg-destructive/10 text-destructive">
-										{stats.jobs_failed} failed
+									<Badge variant="secondary" class="border-warning/25 bg-warning/10 text-warning">
+										{stats.jobs_failed} failed jobs
 									</Badge>
 								{/if}
 							</span>
-							<span class="mt-0.5 block text-xs text-muted-foreground">Worker, queue and connection health · updates every 8 seconds</span>
+							<span class="mt-0.5 block text-xs text-muted-foreground">All failed jobs, workers, queue and connections · updates every 8 seconds</span>
 						</span>
 						<ChevronDown
 							class={`size-4 flex-none text-muted-foreground transition-transform duration-200 ${liveOpen ? "rotate-180" : ""}`}
@@ -297,61 +251,60 @@
 						/>
 					</Collapsible.Trigger>
 					<Collapsible.Content>
-						<div class="border-t border-border p-5 sm:p-6">
-							<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+						<div class="border-t border-border px-5 py-4 sm:px-6">
+							<dl class="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
 								{#each statsStages as stage (stage.label)}
-									{@const maxv = Math.max(1, ...statsStages.map((s) => s.value))}
-									{@const w = Math.max(stage.value ? Math.round((stage.value / maxv) * 100) : 0, stage.value && stage.value / maxv < 0.08 ? 8 : 0)}
-									<div class="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-muted/20 p-4">
-										<span class="flex items-center gap-2">
-											<span class={`size-2 flex-none rounded-full ${stage.color} ${stage.live && stage.value ? "motion-safe:animate-pulse" : ""}`} aria-hidden="true"></span>
-											<span class="truncate text-xs text-muted-foreground">{stage.label}</span>
-										</span>
-										<span class="text-[1.9rem] font-black leading-none tracking-[-0.045em] tabular-nums">{stage.value}</span>
-										<span class="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
-											<i class={`${stage.color} block h-full rounded-full transition-[width] duration-700 ease-out`} style={`width: ${w}%`}></i>
-										</span>
+									<div class="min-w-0">
+										<dt class="flex items-center gap-2 text-xs text-muted-foreground">
+											<span class={`size-1.5 flex-none rounded-full ${stage.dot}`} aria-hidden="true"></span>
+											{stage.label}
+										</dt>
+										<dd class="mt-1.5 text-2xl font-bold leading-none tracking-[-0.03em] tabular-nums">{stage.value}</dd>
 									</div>
 								{/each}
-							</div>
+							</dl>
 
-							<dl class="mt-3 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-								<div class="flex items-center justify-between gap-3 border-b border-border py-3">
-									<dt class="text-sm text-muted-foreground">Work waiting to start</dt>
-									<dd class="font-semibold tabular-nums">{stats.jobs_pending}</dd>
+							<dl class="mt-4 grid grid-cols-1 gap-x-8 border-t border-border pt-1 sm:grid-cols-2">
+								<div class="flex items-center justify-between gap-3 border-b border-border py-2.5">
+									<dt class="text-xs text-muted-foreground">Work waiting to start</dt>
+									<dd class="text-xs font-semibold tabular-nums">{stats.jobs_pending}</dd>
 								</div>
-								<div class="flex items-center justify-between gap-3 border-b border-border py-3">
-									<dt class="text-sm text-muted-foreground">Work happening now</dt>
-									<dd class="font-semibold tabular-nums">{toInt(stats.jobs_running) + toInt(stats.jobs_retrying)}</dd>
+								<div class="flex items-center justify-between gap-3 border-b border-border py-2.5">
+									<dt class="text-xs text-muted-foreground">Work happening now</dt>
+									<dd class="text-xs font-semibold tabular-nums">{toInt(stats.jobs_running) + toInt(stats.jobs_retrying)}</dd>
 								</div>
-								<div class="flex items-center justify-between gap-3 border-b border-border py-3">
-									<dt class="text-sm text-muted-foreground">Work that needs attention</dt>
-									<dd class="font-semibold tabular-nums">{stats.jobs_failed}</dd>
+								<div class="flex items-center justify-between gap-3 border-b border-border py-2.5">
+									<dt class="text-xs text-muted-foreground">Work that needs attention</dt>
+									<dd class="text-xs font-semibold tabular-nums">{stats.jobs_failed}</dd>
 								</div>
-								<div class="flex items-center justify-between gap-3 border-b border-border py-3">
-									<dt class="text-sm text-muted-foreground">Your site content</dt>
-									<dd class="text-end text-sm">
-										<span class="font-semibold text-success">{stats.indexing_ok} up to date</span>
-										<span class="ms-2 text-warning">{stats.indexing_failed} needs checking</span>
+								<div class="flex items-center justify-between gap-3 border-b border-border py-2.5">
+									<dt class="text-xs text-muted-foreground">Your site content</dt>
+									<dd class="text-end text-xs">
+										<span class="font-semibold tabular-nums">{stats.indexing_ok} up to date</span>
+										<span class="ms-2 text-muted-foreground">{stats.indexing_failed} need checking</span>
 									</dd>
 								</div>
-								<div class="flex items-center justify-between gap-3 border-b border-border py-3">
-									<dt class="text-sm text-muted-foreground">Connected services</dt>
-									<dd class="text-end text-sm">
-										<span class="font-semibold text-success">{stats.provider_healthy} working</span>
-										<span class="ms-2 text-warning">{stats.provider_unhealthy} need attention</span>
+								<div class="flex items-center justify-between gap-3 border-b border-border py-2.5">
+									<dt class="text-xs text-muted-foreground">Connected services</dt>
+									<dd class="text-end text-xs">
+										<span class="font-semibold tabular-nums">{stats.provider_healthy} working</span>
+										<span class="ms-2 text-muted-foreground">{stats.provider_unhealthy} need attention</span>
 									</dd>
 								</div>
-								<div class="flex items-center justify-between gap-3 border-b border-border py-3">
-									<dt class="text-sm text-muted-foreground">Problems</dt>
+								<div class="flex items-center justify-between gap-3 border-b border-border py-2.5">
+									<dt class="text-xs text-muted-foreground">Problems</dt>
 									<dd>
-										<a href="/failed" class="font-semibold tabular-nums text-destructive hover:underline">{stats.jobs_failed} See what needs fixing</a>
+										<a href="/failed" class="text-xs font-semibold tabular-nums text-destructive underline-offset-4 hover:underline">
+											{stats.jobs_failed} · See what needs fixing
+										</a>
 									</dd>
 								</div>
-								<div class="flex items-center justify-between gap-3 py-3">
-									<dt class="text-sm text-muted-foreground">Automation</dt>
+								<div class="flex items-center justify-between gap-3 py-2.5 sm:col-span-2">
+									<dt class="text-xs text-muted-foreground">Automation</dt>
 									<dd>
-										<a href="/schedules" class="font-semibold tabular-nums text-primary hover:underline">{stats.workers_active} active · View automation →</a>
+										<a href="/schedules" class="text-xs font-semibold tabular-nums text-primary underline-offset-4 hover:underline">
+											{stats.workers_active} active workers · View automation
+										</a>
 									</dd>
 								</div>
 							</dl>

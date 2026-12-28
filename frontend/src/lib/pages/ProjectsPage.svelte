@@ -8,7 +8,6 @@
 	import PageHeader from "$lib/components/app/PageHeader.svelte";
 	import Modal from "$lib/components/app/Modal.svelte";
 	import SelectField from "$lib/components/app/SelectField.svelte";
-	import { Badge } from "$lib/components/ui/badge";
 	import { getPage, runAction, isErrorEnvelope } from "$lib/api";
 	import { onRefresh, setShellContext } from "$lib/store.svelte";
 	import { router } from "$lib/router.svelte";
@@ -50,6 +49,7 @@
 	let projects = $derived(listOf<Record<string, any>>(ctx?.projects));
 	let cloneOptions = $derived(toOptions(ctx?.clone_options));
 	let publishedTotal = $derived(projects.reduce((sum, p) => sum + toInt(p.published), 0));
+	let reviewTotal = $derived(projects.reduce((sum, p) => sum + toInt(p.review), 0));
 	let writingTotal = $derived(projects.reduce((sum, p) => sum + toInt(p.writing), 0));
 	let attentionTotal = $derived(projects.reduce((sum, p) => sum + toInt(p.attention), 0));
 
@@ -84,22 +84,48 @@
 
 	function projectNote(p: Record<string, any>) {
 		if (toInt(p.attention)) {
-			return { badge: "Needs attention", badgeClass: "border-warning/20 bg-warning/12 text-warning", text: `${p.attention} ${toInt(p.attention) === 1 ? "task" : "tasks"} could not finish.` };
+			return {
+				label: "Needs attention",
+				dot: "bg-warning",
+				text: `${p.attention} ${toInt(p.attention) === 1 ? "task" : "tasks"} could not finish.`,
+			};
 		}
 		if (toInt(p.review)) {
-			return { badge: "Ready for you", badgeClass: "border-primary/15 bg-primary/10 text-primary", text: `${p.review} ${toInt(p.review) === 1 ? "article" : "articles"} to review or publish.` };
+			return {
+				label: "Ready for you",
+				dot: "bg-primary",
+				text: `${p.review} ${toInt(p.review) === 1 ? "article" : "articles"} to review or publish.`,
+			};
 		}
 		if (toInt(p.writing)) {
-			return { badge: "Writing", badgeClass: "border-primary/15 bg-primary/10 text-primary", text: `${p.writing} ${toInt(p.writing) === 1 ? "article" : "articles"} in progress.` };
+			return {
+				label: "Writing",
+				dot: "bg-primary",
+				text: `${p.writing} ${toInt(p.writing) === 1 ? "article" : "articles"} in progress.`,
+			};
 		}
 		if (toInt(p.planned)) {
-			return { badge: "Plan ready", badgeClass: "border-border bg-muted text-muted-foreground", text: `${p.planned} ${toInt(p.planned) === 1 ? "idea" : "ideas"} waiting to be written.` };
+			return {
+				label: "Plan ready",
+				dot: "bg-muted-foreground/50",
+				text: `${p.planned} ${toInt(p.planned) === 1 ? "idea" : "ideas"} waiting to be written.`,
+			};
 		}
-		return { badge: "Plan your next article", badgeClass: "border-border bg-muted text-muted-foreground", text: "Find an idea to add to your content plan." };
+		return {
+			label: "Plan your next article",
+			dot: "bg-muted-foreground/50",
+			text: "Find an idea to add to your content plan.",
+		};
+	}
+
+	function noteHref(p: Record<string, any>): string {
+		if (toInt(p.attention)) return `/jobs?project=${p.id}&status=failed`;
+		if (toInt(p.review) || toInt(p.writing)) return `/projects/${p.id}?tab=articles`;
+		return `/projects/${p.id}?tab=topics`;
 	}
 </script>
 
-<PageHeader title="Websites" subtitle="A workspace for every website. Pick up where you left off." eyebrow="Workspace">
+<PageHeader title="Websites" subtitle="A workspace for every website. Pick up where you left off.">
 	<Button onclick={openCreate}>
 		<Plus class="size-4" />
 		Add website
@@ -107,127 +133,122 @@
 </PageHeader>
 
 {#if loadError && !ctx}
-	<div class="surface border-destructive/25 bg-destructive/5 p-5 text-sm">
+	<div class="surface border-destructive/25 bg-destructive/5 p-5 text-sm" role="alert">
 		<p class="font-semibold">Could not load your websites.</p>
 		<Button variant="outline" size="sm" class="mt-3" onclick={() => void load()}>Try again</Button>
 	</div>
 {:else if !ctx}
-	<div class="grid animate-pulse-soft gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+	<div class="animate-pulse-soft space-y-3" aria-busy="true">
+		<div class="h-8 w-1/2 rounded-lg bg-muted"></div>
 		{#each [1, 2, 3] as i (i)}
-			<div class="h-72 rounded-[18px] border border-border bg-card"></div>
+			<div class="h-24 rounded-xl border border-border bg-card"></div>
 		{/each}
 	</div>
 {:else if projects.length}
-	<div class="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-border pb-3">
-		<h2 class="mono-label text-muted-foreground">Your workspaces</h2>
-		<p class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-			<span class="font-medium text-foreground">{projects.length} {projects.length === 1 ? "website" : "websites"}</span>
-			<span aria-hidden="true">·</span>
+	<div class="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+		<p class="text-xs text-muted-foreground">
+			<span class="font-semibold tabular-nums text-foreground">{projects.length}</span>
+			{projects.length === 1 ? "website" : "websites"}
+			<span class="mx-1.5" aria-hidden="true">·</span>
 			<span class="tabular-nums">{publishedTotal} published</span>
-			{#if writingTotal}
-				<span aria-hidden="true">·</span>
-				<span class="tabular-nums text-primary">{writingTotal} writing</span>
+			{#if reviewTotal}
+				<span class="mx-1.5" aria-hidden="true">·</span>
+				<span class="tabular-nums text-foreground">{reviewTotal} to review</span>
 			{/if}
-			{#if attentionTotal}
-				<span aria-hidden="true">·</span>
-				<span class="tabular-nums text-warning">{attentionTotal} need attention</span>
+			{#if writingTotal}
+				<span class="mx-1.5" aria-hidden="true">·</span>
+				<span class="tabular-nums">{writingTotal} writing</span>
 			{/if}
 		</p>
+		{#if attentionTotal}
+			<a href="/jobs?status=failed" class="text-xs tabular-nums text-warning underline-offset-4 hover:underline">
+				{attentionTotal} {attentionTotal === 1 ? "task needs" : "tasks need"} attention
+			</a>
+		{/if}
 	</div>
-	<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+
+	<ul class="surface divide-y divide-border overflow-hidden">
 		{#each projects as p (p.id)}
 			{@const note = projectNote(p)}
-			{@const urgent = toInt(p.attention) > 0}
-			<article class="surface card-lift group relative flex min-w-0 flex-col overflow-hidden p-5 sm:p-6">
-				<span class="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-primary via-primary to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100" aria-hidden="true"></span>
-
-				<div class="flex items-start justify-between gap-3">
-					<span
-						class="relative grid size-11 flex-none place-items-center overflow-hidden rounded-[14px] bg-foreground text-base font-extrabold text-background shadow-[inset_0_1px_0_rgb(255_255_255/0.18)]"
-						aria-hidden="true"
-					>
-						<span class="absolute inset-0 bg-[radial-gradient(90%_90%_at_20%_0%,color-mix(in_oklab,var(--primary)_55%,transparent),transparent_70%)] opacity-60"></span>
-						<span class="relative">{String(p.name || "?").slice(0, 1)}</span>
-					</span>
-					<Badge
-						variant="secondary"
-						class={p.status === "inactive" ? "border-border bg-muted text-muted-foreground" : "border-success/15 bg-success/10 text-success"}
-					>
-						<span class={`size-1.5 rounded-full ${p.status === "inactive" ? "bg-muted-foreground/60" : "bg-success"}`} aria-hidden="true"></span>
-						{statusText(p)}
-					</Badge>
-				</div>
-
-				<h3 class="mt-5 min-w-0 text-xl font-extrabold leading-tight tracking-[-0.03em]">
-					<a href={`/projects/${p.id}?tab=overview`} class="line-clamp-2 transition-colors hover:text-primary">{p.name}</a>
-				</h3>
-				<p class="mt-1.5 truncate font-mono text-[0.7rem] tracking-[0.02em] text-muted-foreground" title={p.slug}>{p.slug}</p>
-
-				<dl class="mt-5 grid grid-cols-3 divide-x divide-border rounded-[12px] border border-border bg-muted/25 py-2.5">
-					<div class="flex flex-col items-center gap-0.5 px-2">
-						<dt class="mono-label text-[0.58rem] text-muted-foreground">Published</dt>
-						<dd class="text-lg font-extrabold leading-tight tracking-[-0.03em] tabular-nums">{toInt(p.published)}</dd>
+			<li class="px-4 py-4 transition-colors hover:bg-muted/30 sm:px-5">
+				<div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+					<div class="flex min-w-0 items-start gap-3">
+						<span
+							class="grid size-10 flex-none place-items-center rounded-lg bg-foreground text-sm font-bold uppercase text-background"
+							aria-hidden="true"
+						>
+							{String(p.name || "?").slice(0, 1)}
+						</span>
+						<div class="min-w-0">
+							<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+								<h2 class="min-w-0 truncate text-[0.9375rem] font-semibold tracking-[-0.012em]">
+									<a href={`/projects/${p.id}?tab=overview`} class="rounded-sm underline-offset-4 hover:underline">{p.name}</a>
+								</h2>
+								<span class="inline-flex flex-none items-center gap-1.5 text-xs text-muted-foreground">
+									<span class={`size-1.5 rounded-full ${p.status === "inactive" ? "bg-muted-foreground/50" : "bg-success"}`} aria-hidden="true"></span>
+									{statusText(p)}
+								</span>
+							</div>
+							<p class="mt-0.5 truncate font-mono text-xs text-muted-foreground" title={p.slug} dir="ltr">{p.slug}</p>
+							<p class="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed text-muted-foreground">
+								<span class={`size-1.5 flex-none rounded-full ${note.dot}`} aria-hidden="true"></span>
+								<span class="font-medium text-foreground">{note.label}</span>
+								<span aria-hidden="true">·</span>
+								<span>{note.text}</span>
+							</p>
+						</div>
 					</div>
-					<div class="flex flex-col items-center gap-0.5 px-2">
-						<dt class="mono-label text-[0.58rem] text-muted-foreground">Writing</dt>
-						<dd class="text-lg font-extrabold leading-tight tracking-[-0.03em] tabular-nums">{toInt(p.writing)}</dd>
-					</div>
-					<div class="flex flex-col items-center gap-0.5 px-2">
-						<dt class="mono-label text-[0.58rem] text-muted-foreground">To review</dt>
-						<dd class="text-lg font-extrabold leading-tight tracking-[-0.03em] tabular-nums">{toInt(p.review)}</dd>
-					</div>
-				</dl>
 
-				<div class="mt-4 flex items-start gap-2.5">
-					<Badge variant="secondary" class={`mt-0.5 h-5 flex-none border px-2 text-[0.68rem] ${note.badgeClass}`}>{note.badge}</Badge>
-					<p class="min-w-0 text-[0.8125rem] leading-relaxed text-muted-foreground">{note.text}</p>
+					<div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 sm:ps-[3.25rem] lg:flex-none lg:justify-end lg:ps-0">
+						<dl class="grid grid-cols-4 gap-x-5 text-start sm:gap-x-7">
+							<div>
+								<dt class="mono-label text-muted-foreground">Published</dt>
+								<dd class="mt-1 text-sm font-semibold tabular-nums">{toInt(p.published)}</dd>
+							</div>
+							<div>
+								<dt class="mono-label text-muted-foreground">Writing</dt>
+								<dd class="mt-1 text-sm font-semibold tabular-nums">{toInt(p.writing)}</dd>
+							</div>
+							<div>
+								<dt class="mono-label text-muted-foreground">Review</dt>
+								<dd class="mt-1 text-sm font-semibold tabular-nums">{toInt(p.review)}</dd>
+							</div>
+							<div>
+								<dt class="mono-label text-muted-foreground">Planned</dt>
+								<dd class="mt-1 text-sm font-semibold tabular-nums">{toInt(p.planned)}</dd>
+							</div>
+						</dl>
+						<Button variant="outline" size="sm" href={noteHref(p)} class="flex-none bg-card">
+							{toInt(p.attention) ? "Check activity" : "Open website"}
+							<ArrowRight class="size-3.5" />
+						</Button>
+					</div>
 				</div>
-
-				<div class="mt-5 flex items-center justify-between gap-2 border-t border-border pt-4">
-					<span class="text-xs tabular-nums text-muted-foreground">{toInt(p.planned)} {toInt(p.planned) === 1 ? "idea" : "ideas"} planned</span>
-					<a
-						href={`/projects/${p.id}?tab=overview`}
-						class="group/link inline-flex items-center gap-1.5 rounded-lg text-[0.8125rem] font-semibold text-foreground transition-colors hover:text-primary"
-						aria-label={`Open ${p.name}`}
-					>
-						{urgent ? "Check activity" : "Open website"}
-						<ArrowRight class="size-3.5 transition-transform duration-150 group-hover/link:translate-x-0.5" aria-hidden="true" />
-					</a>
-				</div>
-			</article>
+			</li>
 		{/each}
+	</ul>
 
-		<button
-			type="button"
-			onclick={openCreate}
-			class="group flex min-h-[16rem] flex-col items-center justify-center gap-3 rounded-[18px] border border-dashed border-border bg-muted/15 p-6 text-center transition-[border-color,background-color,transform] duration-150 hover:border-primary/40 hover:bg-primary/[0.04] active:scale-[0.995] sm:col-span-2 sm:min-h-0 sm:flex-row sm:gap-4 sm:p-5 sm:text-start xl:col-span-3"
-		>
-			<span class="grid size-11 flex-none place-items-center rounded-[14px] border border-border bg-card text-muted-foreground shadow-[var(--shadow-card)] transition-colors group-hover:border-primary/30 group-hover:text-primary" aria-hidden="true">
-				<Plus class="size-[1.15rem]" />
-			</span>
-			<span class="min-w-0 flex-1">
-				<span class="block text-sm font-bold tracking-[-0.01em]">Add another website</span>
-				<span class="mt-0.5 block text-xs leading-relaxed text-muted-foreground">Each site has its own plan, services and publishing setup.</span>
-			</span>
-			<ArrowRight class="hidden size-4 flex-none text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary sm:block" aria-hidden="true" />
-		</button>
-	</div>
+	<button
+		type="button"
+		onclick={openCreate}
+		class="mt-3 inline-flex items-center gap-2 rounded-lg px-1 py-1 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+	>
+		<Plus class="size-4" aria-hidden="true" />
+		Add another website
+	</button>
 {:else}
-	<section class="surface relative overflow-hidden p-8 sm:p-12">
-		<div class="pointer-events-none absolute inset-0 paper-glow opacity-70" aria-hidden="true"></div>
-		<div class="relative flex max-w-lg flex-col items-start">
-			<span class="grid size-12 place-items-center rounded-2xl border border-border bg-card text-primary shadow-[var(--shadow-card)]" aria-hidden="true">
-				<FolderOpen class="size-6" strokeWidth={1.6} />
-			</span>
-			<h2 class="mt-5 text-2xl font-extrabold tracking-[-0.03em]">Your first website starts here</h2>
-			<p class="mt-2 text-sm leading-relaxed text-muted-foreground">
-				Add its name, connect your services, and start building a content plan.
-			</p>
-			<Button size="sm" class="mt-5" onclick={openCreate}>
-				<Plus class="size-3.5" />
-				Add website
-			</Button>
-		</div>
+	<section class="surface flex flex-col items-start p-6 sm:p-10">
+		<span class="grid size-10 place-items-center rounded-lg border border-border bg-muted/40 text-muted-foreground" aria-hidden="true">
+			<FolderOpen class="size-5" strokeWidth={1.75} />
+		</span>
+		<h2 class="mt-4 text-xl font-semibold tracking-[-0.02em]">Your first website starts here</h2>
+		<p class="mt-1.5 max-w-md text-sm leading-relaxed text-muted-foreground">
+			Add its name, connect your services, and start building a content plan.
+		</p>
+		<Button size="sm" class="mt-5" onclick={openCreate}>
+			<Plus class="size-3.5" />
+			Add website
+		</Button>
 	</section>
 {/if}
 
@@ -238,7 +259,7 @@
 			<Input id="project-name" bind:value={form.name} placeholder="Your business name" required autocomplete="off" />
 		</div>
 
-		<Collapsible.Root bind:open={advancedOpen} class="rounded-xl border border-border bg-muted/40">
+		<Collapsible.Root bind:open={advancedOpen} class="rounded-lg border border-border bg-muted/30">
 			<Collapsible.Trigger class="flex w-full items-center justify-between px-3.5 py-2.5 text-sm font-medium">
 				Optional setup
 				<span class="text-muted-foreground">{advancedOpen ? "−" : "+"}</span>
@@ -262,7 +283,7 @@
 		</Collapsible.Root>
 
 		{#if formError}
-			<p class="rounded-[10px] border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{formError}</p>
+			<p class="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{formError}</p>
 		{/if}
 
 		<div class="flex justify-end gap-2 pt-1">
