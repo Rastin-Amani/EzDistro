@@ -9,15 +9,9 @@
 		class: className = "",
 	}: { status: string | null | undefined; label?: string; tone?: StatusTone; class?: string } = $props();
 
-	const toneClass: Record<StatusTone, string> = {
-		neutral: "border-border/70 bg-secondary text-secondary-foreground",
-		info: "border-info/15 bg-info/10 text-info",
-		success: "border-success/15 bg-success/10 text-success",
-		warning: "border-warning/15 bg-warning/12 text-warning",
-		error: "border-destructive/15 bg-destructive/10 text-destructive",
-	};
+	/* Color lives in the dot; the label stays ink so every status clears AA. */
 	const dotClass: Record<StatusTone, string> = {
-		neutral: "bg-muted-foreground/55",
+		neutral: "bg-muted-foreground/60",
 		info: "bg-info",
 		success: "bg-success",
 		warning: "bg-warning",
@@ -26,7 +20,7 @@
 	let resolvedTone = $derived(tone ?? statusTone(status));
 </script>
 
-<Badge variant="secondary" class={`${toneClass[resolvedTone]} ${className}`}>
+<Badge variant="secondary" class={`border-border bg-secondary text-secondary-foreground ${className}`}>
 	<span class={`size-1.5 flex-none rounded-full ${dotClass[resolvedTone]}`} aria-hidden="true"></span>
 	{label ?? statusLabel(status)}
 </Badge>

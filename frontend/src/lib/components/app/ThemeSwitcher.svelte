@@ -16,13 +16,13 @@
 			<button
 				{...props}
 				type="button"
-				class="grid size-9 flex-none place-items-center rounded-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+				class="grid size-10 flex-none place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
 				aria-label="Choose theme (dark, light or auto)"
 			>
 				{#if theme.mode === "dark"}
-					<Moon class="size-[1.1rem]" />
+					<Moon class="size-[1.05rem]" />
 				{:else}
-					<Sun class="size-[1.1rem]" />
+					<Sun class="size-[1.05rem]" />
 				{/if}
 			</button>
 		{/snippet}

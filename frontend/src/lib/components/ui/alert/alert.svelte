@@ -6,7 +6,7 @@
 		variants: {
 			variant: {
 				default: "bg-card text-card-foreground",
-				destructive: "text-destructive bg-destructive/5 border-destructive/20 *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current",
+				destructive: "text-destructive bg-destructive/5 border-destructive/20 *:data-[slot=alert-description]:text-destructive *:[svg]:text-current",
 			},
 		},
 		defaultVariants: {

@@ -31,13 +31,13 @@
 {#if Component}
 	<Component {...props} />
 {:else if failed}
-	<div class="surface border-destructive/25 bg-destructive/5 p-5 text-sm">
+	<div class="surface border-destructive/25 bg-destructive/5 p-5 text-sm" role="alert">
 		<p class="font-semibold">Could not load this page. Check your connection and reload.</p>
 	</div>
 {:else}
-	<div class="animate-pulse-soft space-y-5" aria-busy="true">
-		<div class="h-24 rounded-[18px] border border-border bg-card"></div>
-		<div class="h-11 rounded-full border border-border bg-card"></div>
-		<div class="h-80 rounded-[18px] border border-border bg-card"></div>
+	<div class="animate-pulse-soft space-y-4" aria-busy="true" aria-live="polite">
+		<div class="h-16 rounded-xl border border-border bg-card"></div>
+		<div class="h-9 w-2/3 rounded-lg border border-border bg-card"></div>
+		<div class="h-72 rounded-xl border border-border bg-card"></div>
 	</div>
 {/if}

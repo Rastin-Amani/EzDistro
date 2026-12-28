@@ -183,9 +183,7 @@
 </script>
 
 {#if uiState.loadingCount > 0}
-	<div class="fixed inset-x-0 top-0 z-[100] h-[3px] overflow-hidden bg-primary/12" aria-hidden="true">
-		<div class="h-full w-1/3 animate-shimmer rounded-full bg-gradient-to-r from-primary/20 via-primary to-primary"></div>
-	</div>
+	<div class="fixed inset-x-0 top-0 z-[100] h-0.5 bg-primary motion-safe:animate-pulse-soft" aria-hidden="true"></div>
 {/if}
 
 {#if route.name === "login"}

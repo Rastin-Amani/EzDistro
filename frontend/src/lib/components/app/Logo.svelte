@@ -4,14 +4,14 @@
 
 <span
 	class={boxed
-		? `relative grid flex-none place-items-center overflow-hidden rounded-[11px] bg-[#0000ff] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_8px_18px_-8px_var(--glow-primary)] ${className}`
+		? `grid flex-none place-items-center overflow-hidden rounded-lg bg-[#0000ff] text-white ${className}`
 		: className}
 	aria-hidden="true"
 >
 	<img
 		src="/static/brand/ezdistro/ezdistro-symbol-white.svg"
 		alt=""
-		class="relative size-[60%]"
+		class="size-[60%]"
 		draggable="false"
 	/>
 </span>

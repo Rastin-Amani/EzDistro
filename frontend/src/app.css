@@ -19,16 +19,16 @@
 	--font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
 	--font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-	--animate-rise: rise 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
-	--animate-fade: fade 0.26s ease-out both;
-	--animate-page-in: page-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
-	--animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
-	--animate-shimmer: shimmer 1.2s linear infinite;
+	/* One authored entrance per navigation. No scattered section fades. */
+	--animate-rise: rise 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+	--animate-fade: fade 0.18s ease-out both;
+	--animate-page-in: page-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+	--animate-pulse-soft: pulse-soft 1.8s ease-in-out infinite;
 
 	@keyframes rise {
 		from {
 			opacity: 0;
-			transform: translateY(8px);
+			transform: translateY(4px);
 		}
 		to {
 			opacity: 1;
@@ -46,7 +46,7 @@
 	@keyframes page-in {
 		from {
 			opacity: 0;
-			transform: translateY(5px);
+			transform: translateY(3px);
 		}
 		to {
 			opacity: 1;
@@ -59,15 +59,7 @@
 			opacity: 1;
 		}
 		50% {
-			opacity: 0.45;
-		}
-	}
-	@keyframes shimmer {
-		from {
-			transform: translateX(-100%);
-		}
-		to {
-			transform: translateX(300%);
+			opacity: 0.6;
 		}
 	}
 }
@@ -119,9 +111,9 @@
 }
 
 :root {
-	--radius: 0.75rem;
+	--radius: 0.5rem;
 
-	/* EzDistro light theme — mirrors DaisyUI's ezdistro palette */
+	/* EzDistro Atlas — paper, ink, hairline mist, one rationed electric blue. */
 	--background: #ffffff;
 	--foreground: #111113;
 	--card: #ffffff;
@@ -133,24 +125,24 @@
 	--secondary: #f6f6f7;
 	--secondary-foreground: #111113;
 	--muted: #f6f6f7;
-	--muted-foreground: #6b6b73;
+	--muted-foreground: #62626b;
 	--accent: #eef0ff;
 	--accent-foreground: #111113;
 	--destructive: #c22736;
 	--destructive-foreground: #ffffff;
-	--success: #098551;
+	--success: #047857;
 	--success-foreground: #ffffff;
-	--warning: #9a5a00;
+	--warning: #8a5200;
 	--warning-foreground: #ffffff;
 	--info: #0000ff;
 	--info-foreground: #ffffff;
 	--border: #e4e4e7;
-	--input: #d8d8de;
+	--input: #cfcfd6;
 	--ring: #0000ff;
 	--chart-1: #0000ff;
 	--chart-2: #098551;
-	--chart-3: #9a5a00;
-	--chart-4: #71717a;
+	--chart-3: #8a5200;
+	--chart-4: #62626b;
 	--chart-5: #111113;
 	--sidebar: #ffffff;
 	--sidebar-foreground: #111113;
@@ -161,27 +153,29 @@
 	--sidebar-border: #e4e4e7;
 	--sidebar-ring: #0000ff;
 
-	--shadow-card: 0 1px 2px rgb(17 17 19 / 0.05), 0 14px 34px -26px rgb(17 17 19 / 0.28);
-	--shadow-raised: 0 2px 4px rgb(17 17 19 / 0.06), 0 22px 44px -26px rgb(17 17 19 / 0.32);
-	--shadow-pop: 0 4px 10px rgb(17 17 19 / 0.07), 0 24px 60px -20px rgb(17 17 19 / 0.22);
-	--card-highlight: rgb(255 255 255 / 0.7);
-	--glow-primary: rgb(0 0 255 / 0.55);
+	/* Flat sheet world: only floating layers (menu, modal, sheet, dock, toast) lift. */
+	--shadow-card: 0 0 0 0 rgb(0 0 0 / 0);
+	--shadow-raised: 0 0 0 0 rgb(0 0 0 / 0);
+	--shadow-pop: 0 4px 10px rgb(17 17 19 / 0.06), 0 18px 44px -20px rgb(17 17 19 / 0.24);
+	--card-highlight: transparent;
+	--glow-primary: transparent;
 }
 
 .dark {
-	/* EzDistro dark theme — derived from the light palette (DaisyUI ezdistro-dark) */
+	/* Same ramp mirrored one step down. Primary is lifted only as far as
+	   contrast requires; the fill carries dark ink. */
 	--background: #1a1b21;
 	--foreground: #e9eaee;
 	--card: #1a1b21;
 	--card-foreground: #e9eaee;
 	--popover: #23252d;
 	--popover-foreground: #e9eaee;
-	--primary: #0000ff;
-	--primary-foreground: #ffffff;
+	--primary: #7575ff;
+	--primary-foreground: #0d0e13;
 	--secondary: #23252d;
 	--secondary-foreground: #e9eaee;
 	--muted: #23252d;
-	--muted-foreground: #9b9ca4;
+	--muted-foreground: #a3a4ad;
 	--accent: #1f2438;
 	--accent-foreground: #e9eaee;
 	--destructive: #f17b82;
@@ -190,30 +184,30 @@
 	--success-foreground: #062015;
 	--warning: #e7bd66;
 	--warning-foreground: #2e2410;
-	--info: #0000ff;
-	--info-foreground: #ffffff;
+	--info: #7575ff;
+	--info-foreground: #0d0e13;
 	--border: #383b47;
-	--input: #444756;
-	--ring: #0000ff;
-	--chart-1: #0000ff;
+	--input: #454855;
+	--ring: #7575ff;
+	--chart-1: #7575ff;
 	--chart-2: #3fce7d;
 	--chart-3: #e7bd66;
-	--chart-4: #d4d5db;
+	--chart-4: #a3a4ad;
 	--chart-5: #e9eaee;
 	--sidebar: #1a1b21;
 	--sidebar-foreground: #e9eaee;
-	--sidebar-primary: #0000ff;
-	--sidebar-primary-foreground: #ffffff;
+	--sidebar-primary: #7575ff;
+	--sidebar-primary-foreground: #0d0e13;
 	--sidebar-accent: #23252d;
 	--sidebar-accent-foreground: #e9eaee;
 	--sidebar-border: #383b47;
-	--sidebar-ring: #0000ff;
+	--sidebar-ring: #7575ff;
 
-	--shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 16px 36px -24px rgb(0 0 0 / 0.75);
-	--shadow-raised: 0 2px 4px rgb(0 0 0 / 0.4), 0 24px 48px -24px rgb(0 0 0 / 0.85);
-	--shadow-pop: 0 4px 12px rgb(0 0 0 / 0.45), 0 28px 64px -18px rgb(0 0 0 / 0.65);
-	--card-highlight: rgb(255 255 255 / 0.04);
-	--glow-primary: rgb(0 0 255 / 0.45);
+	--shadow-card: 0 0 0 0 rgb(0 0 0 / 0);
+	--shadow-raised: 0 0 0 0 rgb(0 0 0 / 0);
+	--shadow-pop: 0 4px 12px rgb(0 0 0 / 0.4), 0 22px 52px -20px rgb(0 0 0 / 0.7);
+	--card-highlight: transparent;
+	--glow-primary: transparent;
 }
 
 @layer base {
@@ -234,9 +228,9 @@
 
 	body {
 		@apply font-sans text-foreground antialiased;
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 		line-height: 1.5;
-		letter-spacing: -0.011em;
+		letter-spacing: -0.008em;
 		background-color: var(--background);
 	}
 
@@ -331,9 +325,9 @@ input[type="number"].no-spin {
 	appearance: textfield;
 }
 
-/* Svelte-sonner surface aligned to the Atlas materials */
+/* Toast surface aligned to the Atlas materials */
 [data-sonner-toaster] [data-sonner-toast] {
-	border-radius: 14px;
+	border-radius: 10px;
 	border-color: var(--border);
 	background: var(--popover);
 	color: var(--popover-foreground);
@@ -352,10 +346,11 @@ input[type="number"].no-spin {
 
 /* Static readable HTML inserted from trusted server-rendered article bodies */
 .article-prose {
-	font-size: 0.95rem;
+	font-size: 0.9375rem;
 	line-height: 1.7;
 	color: var(--foreground);
 	overflow-wrap: anywhere;
+	max-width: 70ch;
 }
 .article-prose > :first-child {
 	margin-top: 0;
@@ -363,22 +358,23 @@ input[type="number"].no-spin {
 .article-prose h1 {
 	margin: 1.5rem 0 0.75rem;
 	font-size: 1.55rem;
-	font-weight: 800;
+	font-weight: 700;
 	letter-spacing: -0.025em;
 }
 .article-prose h2 {
 	margin: 1.75rem 0 0.6rem;
 	font-size: 1.25rem;
-	font-weight: 700;
+	font-weight: 650;
 	letter-spacing: -0.018em;
 }
 .article-prose h3 {
 	margin: 1.25rem 0 0.5rem;
 	font-size: 1rem;
-	font-weight: 700;
+	font-weight: 650;
 }
 .article-prose p {
 	margin: 0.75rem 0;
+	text-wrap: pretty;
 }
 .article-prose ul {
 	margin: 0.75rem 0;
@@ -411,11 +407,11 @@ input[type="number"].no-spin {
 	margin: 1rem 0;
 	max-width: 100%;
 	height: auto;
-	border-radius: 14px;
+	border-radius: 8px;
 }
 .article-prose code {
 	padding: 0.1rem 0.3rem;
-	border-radius: 6px;
+	border-radius: 4px;
 	background: var(--muted);
 	font-family: var(--font-mono);
 	font-size: 0.85em;
@@ -434,60 +430,53 @@ input[type="number"].no-spin {
 	padding-block: 0.25rem;
 }
 
-/* Utility helpers that encode the EzDistro Atlas vocabulary */
+/* EzDistro Atlas vocabulary — flat sheet, mono pins, hairline rules. */
 @utility mono-label {
 	font-family: var(--font-mono);
-	font-size: 0.675rem;
+	font-size: 0.75rem;
 	font-weight: 500;
 	line-height: 1.45;
-	letter-spacing: 0.095em;
+	letter-spacing: 0.075em;
 	text-transform: uppercase;
 }
 
 @utility display-title {
 	font-family: var(--font-sans);
-	font-size: clamp(2.1rem, 1.65rem + 1.9vw, 3.15rem);
-	font-weight: 800;
-	line-height: 0.98;
-	letter-spacing: -0.045em;
+	font-size: clamp(1.65rem, 1.38rem + 0.95vw, 2rem);
+	font-weight: 700;
+	line-height: 1.1;
+	letter-spacing: -0.034em;
 }
 
 @utility tabular-nums {
 	font-variant-numeric: tabular-nums;
 }
 
+/* A flat hairline sheet. Never a shadowed card. */
 @utility surface {
 	border: 1px solid var(--border);
-	border-radius: calc(var(--radius) + 2px);
+	border-radius: var(--radius);
 	background: var(--card);
-	box-shadow: var(--shadow-card);
+	box-shadow: none;
 }
 
 @utility card-lift {
 	transition:
-		transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-		box-shadow 180ms ease,
-		border-color 180ms ease;
+		border-color 150ms ease,
+		background-color 150ms ease;
 }
 .card-lift:hover {
-	transform: translateY(-2px);
-	border-color: color-mix(in oklab, var(--primary) 35%, var(--border));
-	box-shadow: var(--shadow-raised);
-}
-@media (prefers-reduced-motion: reduce) {
-	.card-lift:hover {
-		transform: none;
-	}
+	border-color: color-mix(in oklab, var(--foreground) 22%, var(--border));
 }
 
 @utility field {
-	height: 2.5rem;
+	height: 2.25rem;
 	width: 100%;
 	border: 1px solid var(--input);
-	border-radius: 0.75rem;
+	border-radius: var(--radius);
 	background: var(--card);
-	padding-inline: 0.8rem;
-	font-size: 0.875rem;
+	padding-inline: 0.7rem;
+	font-size: 0.8125rem;
 	color: var(--foreground);
 	transition:
 		border-color 140ms ease,
@@ -500,7 +489,7 @@ input[type="number"].no-spin {
 .field:focus {
 	outline: none;
 	border-color: var(--ring);
-	box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 22%, transparent);
+	box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 28%, transparent);
 }
 .field::placeholder {
 	color: var(--muted-foreground);
@@ -509,61 +498,13 @@ input[type="number"].no-spin {
 @utility press-scale {
 	transition:
 		transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
-		box-shadow 160ms ease;
+		background-color 140ms ease;
 }
 .press-scale:active:not(:disabled) {
-	transform: scale(0.98);
+	transform: scale(0.985);
 }
 
-@utility eyebrow-rule {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.5rem;
-}
-
-@utility stagger-in {
-	& > * {
-		animation: rise 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
-	}
-	& > *:nth-child(1) {
-		animation-delay: 0ms;
-	}
-	& > *:nth-child(2) {
-		animation-delay: 50ms;
-	}
-	& > *:nth-child(3) {
-		animation-delay: 100ms;
-	}
-	& > *:nth-child(4) {
-		animation-delay: 150ms;
-	}
-	& > *:nth-child(5) {
-		animation-delay: 200ms;
-	}
-	& > *:nth-child(6) {
-		animation-delay: 250ms;
-	}
-}
-
-/* Subtle crafted textures used on hero / empty panels */
-@utility paper-glow {
-	background-image:
-		radial-gradient(
-			110% 130% at 0% 0%,
-			color-mix(in oklab, var(--primary) 14%, transparent) 0%,
-			transparent 55%
-		),
-		linear-gradient(180deg, var(--card), var(--card));
-}
-
-@utility hairline-grid {
-	background-image:
-		linear-gradient(to right, color-mix(in oklab, var(--foreground) 5%, transparent) 1px, transparent 1px),
-		linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 5%, transparent) 1px, transparent 1px);
-	background-size: 28px 28px;
-}
-
-/* Raw data tables inside cards get a consistent Atlas rhythm */
+/* Raw data tables get the ledger rhythm. */
 @utility data-table {
 	& table {
 		width: 100%;
@@ -575,11 +516,11 @@ input[type="number"].no-spin {
 		color: var(--muted-foreground);
 	}
 	& th {
-		padding: 0.65rem 0.9rem;
+		padding: 0.6rem 0.9rem;
 		font-family: var(--font-mono);
-		font-size: 0.65rem;
+		font-size: 0.6875rem;
 		font-weight: 500;
-		letter-spacing: 0.085em;
+		letter-spacing: 0.075em;
 		text-transform: uppercase;
 		text-align: start;
 	}
@@ -590,7 +531,7 @@ input[type="number"].no-spin {
 		background: color-mix(in oklab, var(--muted) 45%, transparent);
 	}
 	& td {
-		padding: 0.7rem 0.9rem;
+		padding: 0.65rem 0.9rem;
 		vertical-align: middle;
 	}
 }
