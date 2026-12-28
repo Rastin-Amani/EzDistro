@@ -40,7 +40,7 @@
 	let invoice = $derived<Record<string, any> | null>(ctx?.invoice ?? null);
 </script>
 
-<PageHeader title="Payment status" subtitle="We confirm every payment with the provider before activating a plan." eyebrow="Billing">
+<PageHeader title="Payment status" subtitle="We confirm every payment with the provider before activating a plan.">
 	<Button variant="ghost" size="sm" href="/billing">Back to billing</Button>
 </PageHeader>
 

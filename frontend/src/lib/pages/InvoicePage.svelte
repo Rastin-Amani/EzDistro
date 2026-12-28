@@ -46,7 +46,6 @@
 <PageHeader
 	title="Invoice"
 	subtitle={invoice?.invoiceNumber || "Not found"}
-	eyebrow="Billing"
 >
 	<Button variant="ghost" size="sm" href="/billing">Back to billing</Button>
 </PageHeader>
@@ -74,7 +73,7 @@
 						<a href={`/billing/invoices/${invoice.id}`} class="truncate font-semibold hover:text-primary">
 							{invoice.productName || invoice.productCode || "Credit pack"}
 						</a>
-						<StatusBadge status={invoice.status} class="h-5 px-2 text-[0.6875rem]" />
+						<StatusBadge status={invoice.status} class="h-5 px-2 text-xs" />
 					</div>
 					<p class="mt-0.5 text-xs text-muted-foreground">
 						<span class="font-mono" dir="ltr">{invoice.invoiceNumber}</span>
@@ -86,7 +85,7 @@
 				<div class="text-end">
 					<p class="font-bold tabular-nums">{moneyUsd(invoice.expectedAmountUsd)}</p>
 					{#if invoice.paidAmountUsd && invoice.status === "paid"}
-						<p class="text-[11px] text-success">paid {moneyUsd(invoice.paidAmountUsd)}</p>
+						<p class="text-xs text-success">paid {moneyUsd(invoice.paidAmountUsd)}</p>
 					{/if}
 				</div>
 			</div>
@@ -104,7 +103,7 @@
 					</div>
 					<div class="flex justify-between gap-4">
 						<dt class="text-muted-foreground">Status</dt>
-						<dd><StatusBadge status={invoice.status} class="h-5 px-2 text-[0.6875rem]" /></dd>
+						<dd><StatusBadge status={invoice.status} class="h-5 px-2 text-xs" /></dd>
 					</div>
 					<div class="flex justify-between gap-4">
 						<dt class="text-muted-foreground">Product</dt>
@@ -146,7 +145,7 @@
 				{#if invoice.error}
 					<p class="mt-4 text-xs text-warning">{invoice.error}</p>
 				{/if}
-				<p class="mt-4 border-t border-border pt-3 text-[11px] leading-relaxed text-muted-foreground">
+				<p class="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
 					This record documents your Gumroad payment. It is not a tax invoice. Your plan is activated automatically after we verify the sale with Gumroad.
 				</p>
 			</div>

@@ -60,33 +60,27 @@
 		<aside class="hidden flex-col justify-between border-e border-border bg-muted/50 px-8 py-10 lg:flex xl:px-14" aria-label="SEO automation and content generation platform">
 			<div class="flex items-center gap-3">
 				<Logo class="size-10" />
-				<span class="text-lg font-extrabold tracking-tight">{appName}</span>
+				<span class="text-[1.0625rem] font-bold tracking-[-0.02em]">{appName}</span>
 			</div>
 
 			<div class="mx-auto w-full max-w-lg py-12">
-				<p class="flex items-center gap-2 mono-label text-muted-foreground">
-					<span class="h-px w-4 bg-primary" aria-hidden="true"></span>SEO automation and content generation platform
-				</p>
-				<h2 class="mt-4 text-[clamp(2rem,2.4vw+1rem,3.25rem)] font-extrabold leading-[1.02] tracking-[-0.04em]">
+				<h2 class="text-[clamp(1.9rem,1.4vw+1.4rem,2.6rem)] font-bold leading-[1.06] tracking-[-0.035em]">
 					From search opportunity to published article.
 				</h2>
 				<p class="mt-4 max-w-md text-[0.9375rem] leading-relaxed text-muted-foreground">
 					Find the right topics, build articles, and publish them to WordPress.
 				</p>
 
-				<ol class="mt-10 flex flex-col gap-0.5 border-t border-border">
-					{#each features as feature, index (feature.label)}
-						<li class="flex items-center gap-3 border-b border-border py-3.5">
-							<span class="grid size-9 flex-none place-items-center rounded-[10px] border border-border bg-card text-primary" aria-hidden="true">
-								<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" class="size-4">
-									<path stroke-linecap="round" stroke-linejoin="round" d={feature.path} />
-								</svg>
-							</span>
+				<ol class="mt-10 flex flex-col border-t border-border">
+					{#each features as feature (feature.label)}
+						<li class="flex items-center gap-3.5 border-b border-border py-4">
+							<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" class="size-4 flex-none text-muted-foreground" aria-hidden="true">
+								<path stroke-linecap="round" stroke-linejoin="round" d={feature.path} />
+							</svg>
 							<span class="min-w-0">
 								<span class="block text-sm font-semibold">{feature.label}</span>
 								<span class="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{feature.hint}</span>
 							</span>
-							<span class="ms-auto font-mono text-[0.7rem] tabular-nums text-muted-foreground">0{index + 1}</span>
 						</li>
 					{/each}
 				</ol>
@@ -105,15 +99,15 @@
 			<div class="mx-auto w-full max-w-sm">
 				<div class="mb-10 flex items-center gap-2.5 lg:hidden">
 					<Logo class="size-10" />
-					<span class="text-lg font-extrabold tracking-tight">{appName}</span>
+					<span class="text-[1.0625rem] font-bold tracking-[-0.02em]">{appName}</span>
 				</div>
 
 				{#if phase === "loading"}
 					<div class="space-y-3" aria-busy="true">
 						<div class="h-7 w-3/4 animate-pulse-soft rounded-lg bg-muted"></div>
 						<div class="h-4 w-full animate-pulse-soft rounded bg-muted"></div>
-						<div class="mt-8 h-12 w-full animate-pulse-soft rounded-[10px] bg-muted"></div>
-						<div class="h-12 w-full animate-pulse-soft rounded-[10px] bg-muted"></div>
+						<div class="mt-8 h-12 w-full animate-pulse-soft rounded-lg bg-muted"></div>
+						<div class="h-12 w-full animate-pulse-soft rounded-lg bg-muted"></div>
 					</div>
 				{:else if phase === "error"}
 					<div class="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3" role="alert">
@@ -122,7 +116,7 @@
 					</div>
 				{:else}
 					<header class="mb-7">
-						<h1 id="auth-title" class="text-[1.75rem] font-extrabold leading-tight tracking-[-0.03em]">
+						<h1 id="auth-title" class="text-[1.625rem] font-bold leading-tight tracking-[-0.028em]">
 							Sign in or create an account
 						</h1>
 						<p class="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -154,7 +148,7 @@
 								<a
 									href={provider.href}
 									rel="nofollow"
-									class="inline-flex h-12 min-h-12 w-full items-center justify-center gap-3 rounded-[10px] border border-border bg-card px-4 text-[0.9375rem] font-semibold text-foreground transition-colors hover:border-foreground/25 hover:bg-muted/60"
+									class="inline-flex h-12 min-h-12 w-full items-center justify-center gap-3 rounded-lg border border-border bg-card px-4 text-[0.9375rem] font-semibold text-foreground transition-colors hover:border-foreground/25 hover:bg-muted/60"
 								>
 									{#if provider.name === "google"}
 										<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" class="size-[1.125rem] flex-none" aria-hidden="true" focusable="false">
@@ -176,7 +170,7 @@
 						<button
 							type="button"
 							onclick={() => (reloadKey += 1)}
-							class="inline-flex h-12 w-full items-center justify-center rounded-[10px] border border-border bg-card text-[0.9375rem] font-semibold transition-colors hover:bg-muted"
+							class="inline-flex h-12 w-full items-center justify-center rounded-lg border border-border bg-card text-[0.9375rem] font-semibold transition-colors hover:bg-muted"
 						>Try again</button>
 					{/if}
 
@@ -185,7 +179,7 @@
 					</p>
 
 					{#if appVersion}
-						<p class="mt-10 text-center text-xs text-muted-foreground">Version {appVersion}</p>
+						<p class="mt-10 text-center text-xs text-muted-foreground lg:hidden">Version {appVersion}</p>
 					{/if}
 				{/if}
 			</div>
