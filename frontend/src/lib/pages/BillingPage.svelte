@@ -93,7 +93,7 @@
 	}
 </script>
 
-<PageHeader title="Billing" subtitle="Your hosting plan, managed-AI allowance and payment history." eyebrow="Account" />
+<PageHeader title="Billing" subtitle="Your hosting plan, managed-AI allowance and payment history." />
 
 {#if loadError && !ctx}
 	<div class="rounded-xl border border-destructive/25 bg-destructive/5 p-5 text-sm">
@@ -126,8 +126,7 @@
 					{:else}
 						<p class="font-semibold">Billing is turned off</p>
 						<p class="mt-1 leading-relaxed text-muted-foreground">
-							This instance is not metered — every feature is available and article generation is free. An operator enables plans with
-							<code class="font-mono text-xs" dir="ltr">BILLING_ENABLED=true</code>.
+							This instance is not metered — every feature is available and article generation is free. An operator can enable plans in the server settings.
 						</p>
 					{/if}
 				</div>
@@ -144,14 +143,16 @@
 						<div class="min-w-0">
 							<div class="flex items-center gap-2">
 								<span class="font-bold">{plan.planName}</span>
-								<Badge variant="secondary" class="bg-success/12 text-success">Active</Badge>
+								<span class="inline-flex items-center gap-1.5 text-xs font-medium"><span class="size-1.5 rounded-full bg-success" aria-hidden="true"></span>Active</span>
 							</div>
 							<p class="mt-1 text-xs text-muted-foreground">
 								Renews / expires {locDate(plan.expiresAt)}
 								<span class="mx-1.5">·</span>Unlimited projects
 							</p>
 						</div>
-						<Button variant="ghost" size="sm" href="#plans">Extend plan</Button>
+						{#if overview.billing_enabled}
+							<Button variant="ghost" size="sm" href="#plans">Extend plan</Button>
+						{/if}
 					</div>
 				{:else}
 					<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
@@ -161,7 +162,9 @@
 								Projects with your own provider keys are free and unmetered. A plan adds managed hosting and optionally managed AI.
 							</p>
 						</div>
-						<Button size="sm" href="#plans">View plans</Button>
+						{#if overview.billing_enabled}
+							<Button variant="outline" size="sm" href="#plans" class="bg-card">View plans</Button>
+						{/if}
 					</div>
 				{/if}
 			</div>
@@ -173,16 +176,16 @@
 					<span class="size-1.5 flex-none rounded-full bg-success" aria-hidden="true"></span>
 					Managed-AI articles left
 				</span>
-				<span class="text-[1.75rem] font-extrabold leading-none tracking-[-0.04em] tabular-nums">{toInt(overview.managed_articles_remaining)}</span>
-				<span class="text-xs text-muted-foreground">one credit per article</span>
+				<span class="truncate text-[1.75rem] font-extrabold leading-none tracking-[-0.04em] tabular-nums">{overview.billing_enabled ? toInt(overview.managed_articles_remaining) : "Unlimited"}</span>
+				<span class="text-xs text-muted-foreground">{overview.billing_enabled ? "one credit per article" : "not metered"}</span>
 			</div>
 			<div class="surface flex flex-col gap-1.5 p-4">
 				<span class="flex items-center gap-2 mono-label text-muted-foreground">
 					<span class="size-1.5 flex-none rounded-full bg-info" aria-hidden="true"></span>
 					Managed-AI credits
 				</span>
-				<span class="text-[1.75rem] font-extrabold leading-none tracking-[-0.04em] tabular-nums">{toInt(overview.managed_credits)}</span>
-				<span class="text-xs text-muted-foreground">top-ups add here</span>
+				<span class="truncate text-[1.75rem] font-extrabold leading-none tracking-[-0.04em] tabular-nums">{overview.billing_enabled ? toInt(overview.managed_credits) : "Unlimited"}</span>
+				<span class="text-xs text-muted-foreground">{overview.billing_enabled ? "top-ups add here" : "not metered"}</span>
 			</div>
 			<div class="surface flex flex-col gap-1.5 p-4">
 				<span class="flex items-center gap-2 mono-label text-muted-foreground">
@@ -202,22 +205,22 @@
 			</div>
 		</div>
 
-		<section id="plans" class="surface scroll-mt-6 overflow-hidden">
-			<div class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5">
-				<h2 class="mono-label text-muted-foreground">Plans</h2>
+		{#if overview.billing_enabled}
+		<section id="plans" class="scroll-mt-6">
+			<div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+				<h2 class="text-lg font-semibold tracking-[-0.02em]">Plans</h2>
 				<span class="text-xs text-muted-foreground">Prepaid periods · secure checkout via Gumroad</span>
 			</div>
-			<div class="p-5">
 				{#if products.length}
 					<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
 						{#each products as p (p.code)}
 							{@const pt = productType(p)}
 							{@const linked = isLinked(p)}
-							<div class="flex flex-col gap-3 rounded-xl border border-border/70 p-4">
+							<div class="surface flex flex-col gap-3 p-5">
 								<div>
 									<div class="flex flex-wrap items-center gap-2">
 										<p class="font-bold">{p.name}</p>
-										<Badge variant="secondary" class={`text-[0.6875rem] ${pt.class}`}>{pt.label}</Badge>
+										<Badge variant="secondary" class={`text-xs ${pt.class}`}>{pt.label}</Badge>
 									</div>
 									{#if p.description}
 										<p class="mt-0.5 text-xs leading-relaxed text-muted-foreground">{p.description}</p>
@@ -263,8 +266,8 @@
 				{:else}
 					<Empty compact title="No plans available" hint="An operator can add products in the PocketBase admin." />
 				{/if}
-			</div>
 		</section>
+		{/if}
 
 		<section class="surface overflow-hidden">
 			<div class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5">
@@ -281,7 +284,7 @@
 										<a href={`/billing/invoices/${inv.id}`} class="truncate font-semibold hover:text-primary">
 											{inv.productName || inv.productCode || "Credit pack"}
 										</a>
-										<StatusBadge status={inv.status} class="h-5 px-2 text-[0.6875rem]" />
+										<StatusBadge status={inv.status} class="h-5 px-2 text-xs" />
 									</div>
 									<p class="mt-0.5 text-xs text-muted-foreground">
 										<span class="font-mono" dir="ltr">{inv.invoiceNumber}</span>
@@ -293,7 +296,7 @@
 								<div class="text-end">
 									<p class="font-bold tabular-nums">{moneyUsd(inv.expectedAmountUsd)}</p>
 									{#if inv.paidAmountUsd && inv.status === "paid"}
-										<p class="text-[11px] text-success">paid {moneyUsd(inv.paidAmountUsd)}</p>
+										<p class="text-xs text-success">paid {moneyUsd(inv.paidAmountUsd)}</p>
 									{/if}
 								</div>
 								{#if invoiceActionable(inv)}
