@@ -7,6 +7,32 @@ release builds on. Format is based on [Keep a Changelog](https://keepachangelog.
 > `APP_VERSION` in `app/config.py` tracks the release tag (env-overridable
 > app label).
 
+## [v1.37.0] — 2026-12-28
+
+### Added
+- **Article workspace prose preview.** Finished sections render as readable prose
+  with an **Edit section** switch into the source form; saving returns to preview.
+  The writing desk is three panes at ≥1280px with a sticky outline and context rail.
+- **Review blocker breakdown.** The review page separates validation issues from
+  Editorial QA findings and explains next steps for draft, in-review and
+  out-of-review states.
+- **Help & docs link** in the account menu opening `/help/README.md`.
+
+### Changed
+- **Flat editorial operations ledger UI.** DESIGN.md and PRODUCT.md document the
+  Svelte 5 + shadcn-svelte system: flat paper-and-ink hairline sheets, 8px radii,
+  no card shadows, gradients or glows, a flat 15rem sidebar, solid four-item mobile
+  dock, underline project tabs, a 12px text floor and AA status colors. Primitives,
+  app wrappers and every page/tab were restyled; the rebuilt SPA bundle is committed
+  under `app/static/ui/`.
+- Overview, Websites and project tabs now use flat hairline ledgers instead of card
+  grids; website CTAs deep-link to topics, articles or failed jobs by attention state.
+- Dark theme lifts primary to `#7575ff` with dark ink on fills for contrast.
+
+### Fixed
+- Billing-off installs hide plan purchase actions and show **Unlimited** managed-AI
+  usage instead of zero credits.
+
 ## [v1.36.2] — 2026-12-27
 
 ### Fixed
