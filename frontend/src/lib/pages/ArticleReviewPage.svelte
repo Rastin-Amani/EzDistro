@@ -69,6 +69,8 @@
 		reportIssues.length + (qaRan && !qaReady ? qaIssues.length : 0),
 	);
 	let ready = $derived(Boolean(report.ok) && (!qaRan || qaReady));
+	let validationFailed = $derived(reportIssues.length > 0);
+	let qaFailed = $derived(qaRan && !qaReady);
 	let status = $derived(String(article?.status || ""));
 	let decided = $derived(["approved", "published", "publishing"].includes(status));
 
@@ -183,31 +185,27 @@
 		</div>
 	</section>
 {:else}
-	<header class="mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 motion-safe:animate-rise">
-		<div class="flex min-w-0 items-start gap-2.5">
-			<Button
-				variant="ghost"
-				size="icon-sm"
-				href={`${baseUrl}/workspace`}
-				class="mt-0.5 flex-none"
-				aria-label="Back to workspace"
-			>
-				<ArrowLeft class="size-5 rtl:rotate-180" />
-			</Button>
-			<div class="min-w-0">
-				<p class="mono-label text-muted-foreground">Write · Review</p>
-				<h1 class="mt-0.5 truncate text-lg font-extrabold tracking-[-0.02em] sm:text-xl">{article.title}</h1>
-				<div class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-					<StatusBadge status={article.status} class="h-5 px-2 text-[0.6875rem]" />
-					<span class="tabular-nums">{toInt(article.wordCount)} words</span>
-					{#if article.seoScore !== null && article.seoScore !== undefined}
-						<Badge variant="secondary" class="bg-info/10 text-info" title="SEO score">SEO {toInt(article.seoScore)}/100</Badge>
-					{/if}
-					<span class="tabular-nums text-muted-foreground" title="Revision">v{toInt(article.lastGeneratedRevision || article.outlineVersion)}</span>
-					{#if article.wordpressUrl}
-						<a href={article.wordpressUrl} target="_blank" rel="noopener" class="text-primary hover:underline" dir="ltr">WordPress</a>
-					{/if}
-				</div>
+	<header class="mb-5 flex flex-col gap-3 motion-safe:animate-rise">
+		<nav class="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground" aria-label="Breadcrumb">
+			<a href={`/projects/${project.id}?tab=articles`} class="rounded-sm underline-offset-4 hover:text-foreground hover:underline">{project.name || "Articles"}</a>
+			<span aria-hidden="true">/</span>
+			<a href={`${baseUrl}/workspace`} class="rounded-sm underline-offset-4 hover:text-foreground hover:underline">Workspace</a>
+			<span aria-hidden="true">/</span>
+			<span class="text-foreground">Review</span>
+		</nav>
+		<div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+		<div class="min-w-0 max-w-3xl">
+			<h1 class="text-balance text-2xl font-semibold leading-tight tracking-[-0.028em]">{article.title}</h1>
+			<div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+				<StatusBadge status={article.status} />
+				<span class="tabular-nums">{toInt(article.wordCount)} words</span>
+				{#if article.seoScore !== null && article.seoScore !== undefined}
+					<span class="tabular-nums" title="SEO score">SEO {toInt(article.seoScore)}/100</span>
+				{/if}
+				<span class="tabular-nums" title="Revision">v{toInt(article.lastGeneratedRevision || article.outlineVersion)}</span>
+				{#if article.wordpressUrl}
+					<a href={article.wordpressUrl} target="_blank" rel="noopener" class="font-medium text-primary underline-offset-4 hover:underline" dir="ltr">WordPress</a>
+				{/if}
 			</div>
 		</div>
 
@@ -228,7 +226,7 @@
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger>
 					{#snippet child({ props })}
-						<button {...props} type="button" class="inline-flex size-8 items-center justify-center rounded-[10px] text-foreground/80 transition-colors hover:bg-muted hover:text-foreground" aria-label="More actions">
+						<button {...props} type="button" class="inline-flex size-9 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted" aria-label="More actions">
 							<Ellipsis class="size-4" />
 						</button>
 					{/snippet}
@@ -249,12 +247,13 @@
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>
 		</div>
+		</div>
 	</header>
 
 	<!-- The answer, before the evidence -->
 	<section class={`surface mb-4 overflow-hidden ${ready || decided ? "border-success/40" : "border-destructive/40"}`}>
 		<div class="flex items-start gap-3 border-b border-border px-5 py-4">
-			<span class={`mt-0.5 grid size-8 flex-none place-items-center rounded-[10px] ${ready || decided ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>
+			<span class={`mt-0.5 grid size-8 flex-none place-items-center rounded-lg ${ready || decided ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>
 				{#if ready || decided}
 					<Check class="size-4" />
 				{:else}
@@ -267,15 +266,34 @@
 					<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 						This article passed review. Return it for changes if something still needs to change.
 					</p>
-				{:else if ready}
+				{:else if ready && status === "review"}
 					<p class="font-semibold leading-snug">Ready to approve</p>
 					<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 						Every check passed. Approve to enable publishing, or return it with a note.
 					</p>
-				{:else}
-					<p class="font-semibold leading-snug">{blockers} blocker(s) to clear before approval</p>
+				{:else if !ready}
+					<p class="font-semibold leading-snug">
+						{#if validationFailed && qaFailed}
+							{reportIssues.length} validation {reportIssues.length === 1 ? "issue" : "issues"} and {qaIssues.length} Editorial QA {qaIssues.length === 1 ? "finding" : "findings"} to resolve
+						{:else if validationFailed}
+							{reportIssues.length} validation {reportIssues.length === 1 ? "issue" : "issues"} to resolve
+						{:else}
+							{qaIssues.length} Editorial QA {qaIssues.length === 1 ? "finding" : "findings"} to resolve
+						{/if}
+					</p>
 					<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
-						Fix the items in Checks on the right, then approve.
+						{#if status === "review"}
+							{#if qaFailed}Clear the Editorial QA findings{#if validationFailed}, fix the failing checks{/if}, then approve.{:else}Fix the failing checks, then approve.{/if}
+						{:else if status === "draft"}
+							This draft is not in review yet. Fix the findings in the workspace, then submit it for review.
+						{:else}
+							Fix the findings in the workspace, then return the article to review.
+						{/if}
+					</p>
+				{:else if ready}
+					<p class="font-semibold leading-snug">Checks passed — not in review yet</p>
+					<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
+						{status === "draft" ? "Submit this draft for review from the workspace to approve and publish it." : "New findings will be checked when the article returns to review."}
 					</p>
 				{/if}
 			</div>
@@ -284,7 +302,7 @@
 			<div class="min-w-0">
 				<p class="mono-label text-muted-foreground">Words</p>
 				<p class="mt-1 text-2xl font-extrabold tabular-nums tracking-[-0.03em]">{toInt(report.stats?.words)}</p>
-				<p class="mt-0.5 text-[11px] text-muted-foreground">minimum {toInt(report.stats?.min_words)}</p>
+				<p class="mt-0.5 text-xs text-muted-foreground">minimum {toInt(report.stats?.min_words)}</p>
 			</div>
 			<div class="min-w-0">
 				<p class="mono-label text-muted-foreground">Sections</p>
@@ -295,14 +313,14 @@
 				<p class={`mt-1 text-2xl font-extrabold tabular-nums tracking-[-0.03em] ${report.ok ? "text-success" : "text-destructive"}`}>
 					{toInt(reportIssues.length)}
 				</p>
-				<p class="mt-0.5 text-[11px] text-muted-foreground">{report.ok ? "all checks passed" : "blocking issues"}</p>
+				<p class="mt-0.5 text-xs text-muted-foreground">{report.ok ? "all checks passed" : "blocking issues"}</p>
 			</div>
 			<div class="min-w-0">
 				<p class="mono-label text-muted-foreground">Editorial QA</p>
 				<p class={`mt-1 text-2xl font-extrabold tabular-nums tracking-[-0.03em] ${qaReady ? "text-success" : "text-warning"}`}>
 					{qaRan ? toInt(qaIssues.length) : 0}
 				</p>
-				<p class="mt-0.5 text-[11px] text-muted-foreground">
+				<p class="mt-0.5 text-xs text-muted-foreground">
 					{qaReady ? "clean" : qaRan ? "findings" : "not audited"}
 				</p>
 			</div>
@@ -328,7 +346,7 @@
 					{#if article.metaDescription}
 						<div class="mt-5 border-t border-border pt-3">
 							<p class="mono-label text-muted-foreground">Meta description</p>
-							<p class="mt-1 text-sm leading-relaxed text-foreground/75">{article.metaDescription}</p>
+							<p class="mt-1 text-sm leading-relaxed text-foreground">{article.metaDescription}</p>
 						</div>
 					{/if}
 				</div>
@@ -338,11 +356,11 @@
 				<details class="surface group min-w-0 overflow-hidden">
 					<summary class="flex cursor-pointer select-none items-center gap-2 px-5 py-3.5 group-open:border-b group-open:border-border">
 						<h2 class="mono-label text-muted-foreground">Outline</h2>
-						<Badge variant="secondary" class="bg-secondary text-secondary-foreground text-[0.6875rem] tabular-nums">{outlineSections.length}</Badge>
+						<Badge variant="secondary" class="bg-secondary text-secondary-foreground text-xs tabular-nums">{outlineSections.length}</Badge>
 					</summary>
 					<ol class="flex flex-col gap-1.5 p-5">
 						{#each outlineSections as plan, i (i)}
-							<li class="rounded-[10px] border border-border px-3 py-1.5 text-sm">
+							<li class="rounded-lg border border-border px-3 py-1.5 text-sm">
 								<span class="font-semibold">{i + 1}. {plan.heading}</span>
 								{#if plan.content_brief}
 									<p class="mt-0.5 text-xs text-muted-foreground">{plan.content_brief}</p>
@@ -361,23 +379,27 @@
 		</div>
 
 		<!-- The evidence -->
-		<aside class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
+		<aside class="order-first flex min-w-0 flex-col gap-4 lg:order-none lg:sticky lg:top-4">
 			<section class={`surface min-w-0 overflow-hidden ${report.ok ? "border-success/40" : "border-destructive/40"}`}>
 				<div class="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
 					<h2 class="mono-label text-muted-foreground">Checks</h2>
-					<Badge variant="secondary" class={report.ok ? "bg-success/12 text-success" : "bg-destructive/10 text-destructive"}>
-						{report.ok ? "Passed" : `${reportIssues.length} ${reportIssues.length === 1 ? "issue" : "issues"}`}
-					</Badge>
+					{#if report.ok}
+						<span class="inline-flex items-center gap-1.5 text-xs font-medium"><span class="size-1.5 rounded-full bg-success" aria-hidden="true"></span>Passed</span>
+					{:else}
+						<Badge variant="secondary" class="bg-destructive/10 text-destructive">
+							{reportIssues.length} {reportIssues.length === 1 ? "issue" : "issues"}
+						</Badge>
+					{/if}
 				</div>
 				<div class="p-5 text-xs">
 					{#if report.ok}
-						<p class="text-muted-foreground">All checks passed — the article can be approved.</p>
+						<p class="text-muted-foreground">All validation checks passed.</p>
 					{:else}
 						<ul class="flex flex-col gap-1.5">
 							{#each reportIssues as issue, i (i)}
-								<li class="rounded-[10px] border border-destructive/20 bg-destructive/5 px-2.5 py-1.5">
+								<li class="rounded-lg border border-destructive/20 bg-destructive/5 px-2.5 py-1.5">
 									<div class="flex items-center gap-2 text-xs">
-										<Badge variant="secondary" class="shrink-0 bg-destructive/10 text-destructive text-[0.6875rem]">
+										<Badge variant="secondary" class="shrink-0 bg-destructive/10 text-destructive text-xs">
 											{issue.code}
 										</Badge>
 										<span class="text-destructive">{issue.message}</span>
@@ -393,9 +415,7 @@
 				<div class="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
 					<h2 class="mono-label text-muted-foreground">Editorial QA</h2>
 					{#if qaRan}
-						<Badge variant="secondary" class={qaReady ? "bg-success/12 text-success" : "bg-warning/15 text-warning"}>
-							{qaReady ? "Clean" : "Needs attention"}
-						</Badge>
+						<span class="inline-flex items-center gap-1.5 text-xs font-medium"><span class={`size-1.5 rounded-full ${qaReady ? "bg-success" : "bg-warning"}`} aria-hidden="true"></span>{qaReady ? "Clean" : "Needs attention"}</span>
 					{:else}
 						<Badge variant="secondary" class="bg-secondary text-secondary-foreground">Not audited</Badge>
 					{/if}
@@ -405,7 +425,7 @@
 						<p class="text-muted-foreground">No LLM audit ran for this article — configure the Article QA prompts to enable it.</p>
 					{:else}
 						{#if qa.summary}
-							<p class="leading-relaxed text-foreground/80">{qa.summary}</p>
+							<p class="leading-relaxed text-foreground">{qa.summary}</p>
 						{/if}
 						{#if qa.repaired}
 							<p class="text-success">Repaired automatically from QA findings and re-validated.</p>
@@ -414,10 +434,10 @@
 							<ul class="flex flex-col gap-1.5">
 								{#each qaIssues as issue, i (i)}
 									{@const severe = ["critical", "high"].includes(String(issue.severity))}
-									<li class={`rounded-[10px] border px-2.5 py-1.5 ${severe ? "border-destructive/20 bg-destructive/5" : "border-warning/20 bg-warning/5"}`}>
+									<li class={`rounded-lg border px-2.5 py-1.5 ${severe ? "border-destructive/20 bg-destructive/5" : "border-warning/20 bg-warning/5"}`}>
 										<div class="flex items-center gap-2 text-xs">
 											{#if issue.severity}
-												<Badge variant="secondary" class={`shrink-0 text-[0.6875rem] ${severe ? "bg-destructive/10 text-destructive" : "bg-warning/15 text-warning"}`}>
+												<Badge variant="secondary" class={`shrink-0 text-xs ${severe ? "bg-destructive/10 text-destructive" : "bg-warning/15 text-warning"}`}>
 													{issue.severity}
 												</Badge>
 											{/if}
@@ -500,7 +520,7 @@
 				<section class="surface min-w-0 overflow-hidden">
 					<div class="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
 						<h2 class="mono-label text-muted-foreground">Internal links</h2>
-						<Badge variant="secondary" class="bg-secondary text-secondary-foreground text-[0.6875rem] tabular-nums">{internalLinks.length}</Badge>
+						<Badge variant="secondary" class="bg-secondary text-secondary-foreground text-xs tabular-nums">{internalLinks.length}</Badge>
 					</div>
 					<ul class="flex flex-col gap-1.5 p-5 text-xs">
 						{#each internalLinks as link, i (link.url ?? i)}
@@ -519,14 +539,14 @@
 					</summary>
 					<ul class="flex flex-col gap-1 p-5 text-xs">
 						{#each sections as s, i (s.id)}
-							<li class="flex items-center justify-between gap-2 rounded-[10px] border border-border px-2 py-1">
-								<span class="truncate text-foreground/75">{i + 1}. {s.heading}</span>
+							<li class="flex items-center justify-between gap-2 rounded-lg border border-border px-2 py-1">
+								<span class="truncate text-foreground">{i + 1}. {s.heading}</span>
 								<span class="flex shrink-0 items-center gap-1">
 									{#if s.model}
-										<span class="hidden font-mono text-foreground/75 sm:inline" dir="ltr">{s.provider}/{s.model}</span>
+										<span class="hidden font-mono text-foreground sm:inline" dir="ltr">{s.provider}/{s.model}</span>
 									{/if}
 									{#if s.promptVersion}
-										<Badge variant="secondary" class="bg-info/10 text-info text-[0.6875rem]">v{s.promptVersion}</Badge>
+										<Badge variant="secondary" class="bg-info/10 text-info text-xs">v{s.promptVersion}</Badge>
 									{/if}
 									{#if s.generationLatency}
 										<span class="tabular-nums text-muted-foreground">{toInt(s.generationLatency)}ms</span>
@@ -542,18 +562,18 @@
 				<summary class="flex cursor-pointer select-none items-center gap-2 px-5 py-3.5 group-open:border-b group-open:border-border">
 					<h2 class="mono-label text-muted-foreground">Version history</h2>
 					{#if revisions.length}
-						<Badge variant="secondary" class="bg-secondary text-secondary-foreground text-[0.6875rem] tabular-nums">{revisions.length}</Badge>
+						<Badge variant="secondary" class="bg-secondary text-secondary-foreground text-xs tabular-nums">{revisions.length}</Badge>
 					{/if}
 				</summary>
 				<div class="p-5">
 					{#if revisions.length}
 						<ul class="flex flex-col gap-1 text-xs">
 							{#each revisions as r (r.id)}
-								<li class="flex items-center justify-between gap-2 rounded-[10px] border border-border px-2 py-1">
+								<li class="flex items-center justify-between gap-2 rounded-lg border border-border px-2 py-1">
 									<span class="flex min-w-0 items-center gap-1.5">
-										<Badge variant="secondary" class="shrink-0 bg-secondary text-secondary-foreground text-[0.6875rem]">v{toInt(r.revision)}</Badge>
-										<Badge variant="secondary" class="shrink-0 bg-info/10 text-info text-[0.6875rem]">{r.kind}</Badge>
-										<span class="truncate text-foreground/75">{r.note || locDt(r.created)}</span>
+										<Badge variant="secondary" class="shrink-0 bg-secondary text-secondary-foreground text-xs">v{toInt(r.revision)}</Badge>
+										<Badge variant="secondary" class="shrink-0 bg-info/10 text-info text-xs">{r.kind}</Badge>
+										<span class="truncate text-foreground">{r.note || locDt(r.created)}</span>
 									</span>
 									{#if r.revision !== article.lastGeneratedRevision}
 										<Button variant="ghost" size="xs" class="shrink-0" onclick={() => void rollback(String(r.id))}>Restore</Button>
@@ -579,7 +599,7 @@
 				bind:value={sendBackNote}
 			/>
 			{#if sendBackError}
-				<p class="rounded-[10px] border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{sendBackError}</p>
+				<p class="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{sendBackError}</p>
 			{/if}
 			<div class="flex gap-3">
 				<Button type="submit" variant="secondary" class="flex-1 bg-warning/15 text-warning hover:bg-warning/20" disabled={sending}>
